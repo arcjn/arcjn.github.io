@@ -743,12 +743,15 @@ export async function start(canvas, hooks = {}) {
   const setQuality = q => { quality = clamp(q, .35, 1.4); gpu = slow = seen = 0; skip = 4; resize(); };
   const FLOOR = lite ? .40 : .62, LATE = Q.fps ? 50 : 25;       // smallest size this level goes to, and the frame time (ms) that is still too slow there
   const weaker = to => { const w = hooks.weak; if (!w || level === 0 || qs.has('level')) return false; hooks.weak = null; w(to ?? level - 1); return true; };
+  const cost = () => { const px = new Uint8Array(4), see = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); draw(); see(); const t = performance.now(); draw(); draw(); see(); return (performance.now() - t) / 2; };
+  const wait = () => { rest = last + pause; pause = Math.min(pause * 2, 120000); slow = 0; };
   function tune() {                                              // every 30 frames, or once a second
     if (!slow) return;
-    if (trial) { const t = trial; trial = null; if (slow > t.slow * .96) { if (slow > LATE * 1.3 && weaker()) return; rest = last + (pause *= 2); setQuality(t.q); return; } }      // it didn't help: go back, and wait before trying again
+    if (trial) { const t = trial; trial = null; if (slow > t.slow * .96) { if (slow > LATE * 1.3 && cost() > LATE && weaker()) return; setQuality(t.q); wait(); return; } }      // it didn't help: go back, and wait before trying again
     if (last < rest) return;
     const aim = Q.fps ? 1000 / Q.fps : 16.7;
-    if (slow > aim * 1.27 && (!timer || gpu > aim * .62 || slow > aim * 1.7) && quality > FLOOR) { trial = { slow, q: quality }; setQuality(Math.max(FLOOR - .01, quality * clamp(aim * .98 / slow, .5, .88))); }
+    const late = slow > aim * 1.27, can = quality > FLOOR || (slow > LATE && level > 0 && hooks.weak); if (late && can && cost() < aim * .7) return wait();
+    if (late && quality > FLOOR) { trial = { slow, q: quality }; setQuality(Math.max(FLOOR - .01, quality * clamp(aim * .98 / slow, .5, .88))); }
     else if (slow > LATE && quality <= FLOOR) weaker();
     else if (slow < aim * (Q.fps ? 1.06 : .75) && (timer ? gpu && gpu < aim * (Q.fps ? .36 : .48) : false) && quality < 1.4 && count > raiseAt) { raiseAt = count + 300; setQuality(quality * 1.12); }
   }
@@ -757,7 +760,7 @@ export async function start(canvas, hooks = {}) {
     if (day !== target) { const d = clamp(day + Math.sign(target - day) * dt / 2.6); setTime(Math.abs(d - target) < .004 ? target : d); }
     step(dt); const q = ask(); draw(); if (q) { gl.endQuery(timer.TIME_ELAPSED_EXT); asked.push(q); } if (timer) collect();
     if (!first) first = t; if ((++count > 20 || t - first > 1800) && ms < 1500) { if (skip) skip--; else slow = slow ? lerp(slow, ms, ms > 60 ? .3 : .1) : ms; }
-    if (slow > 150 && t - first > 3200 && level > 0 && weaker(slow > 320 ? 0 : level - 1)) return;
+    if (slow > 150 && t - first > 3200 && t > rest && level > 0) { const c = cost(); if (c > 60 && weaker(c > 200 ? 0 : level - 1)) return; if (c <= 60) wait(); }
     if (slow && !skip && (count % 30 === 0 || t - tuned > 1000)) { tuned = t; tune(); }
   };
   if (!calm && !qs.has('still')) raf = requestAnimationFrame(t => { last = t; tick(t); });

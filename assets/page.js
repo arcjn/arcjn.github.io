@@ -14,7 +14,7 @@ let day = startDay();
 
 // ---- how much this device can draw: 3 is everything, 0 is for machines without real graphics. main.js says what each level means
 const params = new URLSearchParams(location.search), phone = Math.min(screen.width, screen.height) < 560 || /Mobi|Android/i.test(navigator.userAgent), saver = navigator.connection?.saveData;
-const STEPS = [1.3, 4.5, 16];                                        // the speeds that levels 1, 2 and 3 need
+const STEPS = [1.5, 7, 20];                                        // the speeds that levels 1, 2 and 3 need
 function speed() {                                               // millions of small sums per millisecond, measured for a few hundredths of a second
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('webgl2', { antialias: false, depth: false, powerPreference: 'high-performance' }); if (!g) return 0;
   const info = g.getExtension('WEBGL_debug_renderer_info'), name = String(g.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : g.RENDERER)); window.__gpu = name;
@@ -23,13 +23,15 @@ function speed() {                                               // millions of 
   g.attachShader(p, sh(g.VERTEX_SHADER, '#version 300 es\nvoid main(){ gl_Position = vec4(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1., 0., 1.); }'));
   g.attachShader(p, sh(g.FRAGMENT_SHADER, '#version 300 es\nprecision highp float; uniform int n; out vec4 o; void main(){ vec4 v = vec4(gl_FragCoord.xy * .01, .3, .7); for (int i = 0; i < n; i++) { v = fract(v * 1.37 + v.yzwx * v.zwxy); } o = v; }'));
   g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) return done(0); g.useProgram(p); const n = g.getUniformLocation(p, 'n'), px = new Uint8Array(4), run = k => { g.uniform1i(n, k); const t = performance.now(); g.drawArrays(g.TRIANGLES, 0, 3); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); return performance.now() - t; };
-  run(8); let k = 32, t = run(k), all = t, best = 65536 * k / t / 1e6; while (t < 14 && all < 70 && k < 40000) { k = Math.min(40000, Math.ceil(k * Math.min(6, Math.max(2, 16 / Math.max(t, .5))))); t = run(k); all += t; best = Math.max(best, 65536 * k / t / 1e6); } return done(best);
+  run(8); const idle = Math.min(run(1), run(1), run(1), run(1)); let k = 64, all = 0, best = 0;                    // idle: how long an answer takes when there is nothing to work out
+  while (all < 110) { const t = run(k), own = t - idle; all += t; if (own > 4 && own > idle) best = Math.max(best, 65536 * k / own / 1e6); if (own > 9 && own > idle * 1.5) { if (all > 45) break; } else if (k < 40000) k = Math.min(40000, k * (own < 2 ? 5 : 2)); else break; }
+  const [was, of] = (read('pond-speed') || '').split('|'); if (of === name) best = Math.max(best, +was || 0); keep('pond-speed', best.toFixed(1) + '|' + name); return done(best);              // other programs can slow a reading, nothing can speed it up
 }
 function pick() {
   const asked = params.get('level'); if (asked !== null && asked !== '') return Math.min(3, Math.max(0, +asked || 0));
   const s = window.__speed = speed(); let l = s > STEPS[2] ? 3 : s > STEPS[1] ? 2 : s > STEPS[0] ? 1 : 0;
   if (phone) l = Math.min(l, 2); if (saver || navigator.deviceMemory <= 2 || navigator.hardwareConcurrency <= 2) l = Math.min(l, 1);
-  const [worst, when] = (read('pond-level') || '').split(':'); if (when && Date.now() - when < 12096e5) l = Math.min(l, +worst);       // it was too slow here within the last two weeks
+  const [worst, when] = (read('pond-limit') || '').split(':'); if (when && Date.now() - when < 12096e5) l = Math.min(l, +worst);       // it was too slow here within the last two weeks
   return l;
 }
 let level = pick(), tries = 0;
@@ -64,11 +66,11 @@ document.documentElement.addEventListener('pointerleave', () => { if (finger ===
 addEventListener('contextmenu', e => { if (e.target === pond && e.pointerType !== 'mouse') e.preventDefault(); });
 
 // ---- start, and start again one level lower if this device can't keep up, or afresh if the phone took the picture's memory away
-const main = import('./main.js?v=9');
+const main = import('./main.js?v=10');
 function begin() {
   const mine = pond; document.body.classList.toggle('light', level < 3);
   mine.addEventListener('webglcontextlost', () => { if (mine === pond) again(level); });
-  return main.then(m => m.start(mine, { day, found, sound: hear, level, size: window.__speed < .01 ? .5 : 1, weak: l => { keep('pond-level', l + ':' + Date.now()); again(l); } }))
+  return main.then(m => m.start(mine, { day, found, sound: hear, level, size: window.__speed < .01 ? .5 : 1, weak: l => { keep('pond-limit', l + ':' + Date.now()); again(l); } }))
     .then(s => { if (mine !== pond) return s.stop(); scene = s; window.pond = s; s.setDay(day); document.body.classList.add('live'); window.__ready = 1; })
     .catch(e => { if (mine === pond) give(e); });
 }
