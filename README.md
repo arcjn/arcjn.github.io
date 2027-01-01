@@ -23,6 +23,7 @@ No build step and no outside requests. The only library is [three.js](https://th
 | `assets/page.js`, `page.css` | Mouse, touch, the corner icons, and how much this device can draw. There are no words on the picture |
 | `assets/main.js` | The scene: lights, materials, water, animals, camera effects |
 | `assets/frog.js` | The frog's skeleton and how he looks around, jumps, swims and lands |
+| `assets/koi.js` | How the koi steer, bend, beat their tails, glide and eat |
 | `assets/play.js` | The floating 404: pushing, bumping, drifting home |
 | `assets/sound.js`, `assets/audio` | The sound: real recordings of water, birds and crickets, all public domain. See `assets/audio/CREDITS.txt` |
 | `assets/tex` | Pebbles, and the trees and sky the water mirrors |
@@ -45,7 +46,7 @@ The main numbers sit together in `SPEC` at the top of `assets/main.js`.
 | Focus | sharp from the frog to the 404, softer beyond |
 | Bloom | only what is brighter than white glows, low amount |
 | Tone mapping | AgX, with its own exposure for day and night |
-| Koi | six, 10 to 40 cm deep. They flick, glide and pause, each on its own timing, and one surfaces now and then |
+| Koi | six, 10 to 40 cm deep. A turn starts at the head and runs down the body to the tail; only the tail beat pushes, and they glide between kicks. To eat, they rise with the head tipped up, open, draw the food in with the water, close, lift the gill covers and chew. Now and then one misses |
 | Rings | fade within a metre |
 | Frog | 17 bones. His feet stay planted while he turns, crouches and pushes off; the flight is free fall at 9.81 m/s², and under water only his kicks move him. Skin roughness from 0.25, wetter after a swim |
 | Splash | drops on plain ballistic paths, bubbles that rise, froth and rings that fade |

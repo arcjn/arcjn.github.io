@@ -40,7 +40,7 @@ function pick() {
   return l;
 }
 let level = pick(), tries = 0;
-const V = '?v=9', warm = (href, as) => { const l = document.createElement('link'); l.rel = 'preload'; l.as = as; l.href = href; l.crossOrigin = 'anonymous'; document.head.append(l); };
+const V = '?v=12', warm = (href, as) => { const l = document.createElement('link'); l.rel = 'preload'; l.as = as; l.href = href; l.crossOrigin = 'anonymous'; document.head.append(l); };
 if (level >= 0) { const m = level < 3 ? '-lite' : '', t = level < 2 ? '-lite' : ''; for (const e of ['json', 'bin']) warm(`/assets/models/life${m}.${e}${V}`, 'fetch'); for (const x of ['pebbles_color', 'pebbles_normal', 'around']) warm(`/assets/tex/${x}${t}.webp`, 'image'); }
 
 // ---- sound: browsers only allow it after a touch, a click or a key
@@ -71,7 +71,7 @@ document.documentElement.addEventListener('pointerleave', () => { if (finger ===
 addEventListener('contextmenu', e => { if (e.target === pond && e.pointerType !== 'mouse') e.preventDefault(); });
 
 // ---- start, and start again one level lower if this device can't keep up, or afresh if the phone took the picture's memory away
-const main = import('./main.js?v=11');
+const main = import('./main.js?v=12');
 function begin() {
   if (level < 0) return main.then(() => give('The 3D pond closed this page last time, so here is the still one.')); const mine = pond; document.body.classList.toggle('light', level < 3); trying(level);
   mine.addEventListener('webglcontextlost', () => { if (mine === pond) again(level); });

@@ -47,7 +47,7 @@ const leaves = (times, each) => { const c = canvas(512, 512), g = c.getContext('
 async function pond(level, at, how = {}) {
   const base = location.origin + '/assets/'; at('loading the code'); let code = await fetch(base + 'main.js?c=' + Date.now()).then(r => r.text()), missing = [];
   const put = (a, b) => { if (code.split(a).length !== 2) missing.push(a.slice(0, 30)); else code = code.replace(a, () => b); }, note = n => `hooks.note(${JSON.stringify(n)});`;
-  code = code.replace(/'\.\/three\.pond\.min\.js([^']*)'/, (_, v) => `'${base}three.pond.min.js${v}'`).replace(/'\.\/(frog|play)\.js([^']*)'/g, (_, f, v) => `'${base}${f}.js${v}'`).replaceAll('import.meta.url', `'${base}main.js'`).replaceAll('location.search', "''");
+  code = code.replace(/'\.\/three\.pond\.min\.js([^']*)'/, (_, v) => `'${base}three.pond.min.js${v}'`).replace(/'\.\/(frog|play|koi)\.js([^']*)'/g, (_, f, v) => `'${base}${f}.js${v}'`).replaceAll('import.meta.url', `'${base}main.js'`).replaceAll('location.search', "''");
   put("renderer.debug.checkShaderErrors = qs.has('still');", 'renderer.debug.checkShaderErrors = true; hooks.gl = renderer.getContext();');
   put('  const [pc, pn, around, idx, buf] = await', note('pictures and models') + '  const [pc, pn, around, idx, buf] = await');
   put('  const scene = new T.Scene(), glass', note('building the world') + '  const scene = new T.Scene(), glass');

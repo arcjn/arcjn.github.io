@@ -1,7 +1,8 @@
 // A clear pond with a 404 floating in it, by day and by night. Everything here runs in the browser.
-import * as T from './three.pond.min.js?v=11';
-import { makeFrog } from './frog.js?v=11';
+import * as T from './three.pond.min.js?v=12';
+import { makeFrog } from './frog.js?v=12';
 import { makeFloats } from './play.js?v=9';
+import { makeKoi, JOINTS, ROW } from './koi.js?v=12';
 
 // ---------------------------------------------------------------------------
 // The numbers this scene is built to. Change them here and the scene follows.
@@ -180,7 +181,7 @@ export async function start(canvas, hooks = {}) {
 
   const [pc, pn, around, idx, buf] = await Promise.all([
     tex(`pebbles_color${lite && !Q.big ? '-lite' : ''}.webp`, 1), tex(`pebbles_normal${lite && !Q.big ? '-lite' : ''}.webp`), tex(`around${lite && !Q.big ? '-lite' : ''}.webp`, 1),
-    fetch(HERE + `models/life${lite ? '-lite' : ''}.json?v=9`).then(r => r.json()), fetch(HERE + `models/life${lite ? '-lite' : ''}.bin?v=9`).then(r => r.arrayBuffer())]);
+    fetch(HERE + `models/life${lite ? '-lite' : ''}.json?v=12`).then(r => r.json()), fetch(HERE + `models/life${lite ? '-lite' : ''}.bin?v=12`).then(r => r.arrayBuffer())]);
   const model = (k, lin) => unpack(idx, buf, k, lin);
 
   const scene = new T.Scene(), glass = new T.Scene();           // solid things / see-through things
@@ -337,16 +338,43 @@ export async function start(canvas, hooks = {}) {
   for (const s of [-1, 1]) add(new T.SphereGeometry(.0135, 12, 10), eyeMat('', 'x'), { to: duck, at: [.0815 * s, .668, .470], cast: false });
 
   // ---- koi
-  const NF = SPEC.fishCount, fg = model('fish', 1), swim = new T.InstancedBufferAttribute(new Float32Array(NF * 4), 4), look = new T.InstancedBufferAttribute(new Float32Array(NF * 2), 2), hue = new T.InstancedBufferAttribute(new Float32Array([.82, .21, .010, .80, .17, .008, .46, .045, .012, .040, .030, .026, .66, .33, .030, .82, .22, .012]), 3); fg.setAttribute('aSwim', swim); fg.setAttribute('aHue', hue); fg.setAttribute('aLook', look); swim.setUsage(T.DynamicDrawUsage); look.setUsage(T.DynamicDrawUsage);
-  const fishMesh = new T.InstancedMesh(fg, std({ vertexColors: true, roughness: .34, side: T.DoubleSide }, { env: .22, noSpec: '(1. - .9 * vFin)', keepColor: true, vhead: 'attribute vec4 aSwim; attribute vec2 aLook; attribute vec3 aHue; attribute float aX; varying float vFin; varying vec2 vLook; varying vec3 vHue;\n',
-    vert: 'vFin = aX; vLook = aLook; vHue = aHue; { float s = .5 - position.z; transformed.x += aSwim.y * .17 * s * s * sin(5.2 * s - aSwim.x) + aSwim.z * .34 * (s - .25) * (s - .25) * step(.25, s) + aSwim.z * .10 * (s - .25) * (s - .25) * step(s, .25); if (aX > .5 && abs(position.x) > .05) transformed.y += .02 * sin(aSwim.x * .8 + position.x * 9.); }', fhead: 'varying float vFin; varying vec2 vLook; varying vec3 vHue;',
-    color: `float up = vColor.r, row = vL.z * 62., col = atan(vL.y, abs(vL.x) + 1e-4) * 11.; float sc = .5 + .5 * sin(row + step(.5, fract(col * .5)) * 3.14) * cos(col * 3.14);
-      vec3 backC = vHue * vec3(.62, .50, .50), sideC = vHue, bellyC = mix(vHue, vec3(.72, .62, .46), .62); float patchy = smoothstep(.56, .62, n3(vec3(vL.z * 7., vL.y * 5., vLook.y * 40.))); if (vLook.y > .82) { backC = mix(backC, vec3(.74, .68, .58), patchy); sideC = mix(sideC, vec3(.78, .72, .62), patchy); }
-      vec3 fc = mix(bellyC, sideC, smoothstep(.18, .46, up)); fc = mix(fc, backC, smoothstep(.52, .80, up)); fc *= .72 + .5 * sc * (1. - vFin); fc = mix(fc, mix(vHue, vec3(.60, .40, .22), .35) * (.62 + .16 * sin(vColor.b * 30.)), vFin);
-      float eye = length(vec2(vL.z - .405, vL.y - .014)); fc = mix(fc, vec3(.45, .34, .08), 1. - smoothstep(.013, .016, eye)); fc = mix(fc, vec3(.004), 1. - smoothstep(.007, .009, eye));
-      float flank = smoothstep(.20, .42, up) * (1. - smoothstep(.62, .84, up)) * (1. - vFin); fc = mix(fc, vec3(.90, .88, .82), flank * vLook.x * .30); diffuseColor.rgb = fc;`,
-    rough: 'roughnessFactor = mix(roughnessFactor, .12, vLook.x);', out: 'dirL += vec3(.80, .86, .82) * flank * vLook.x * sc * (uKeyCol * .05 + ambL * .5);' }), NF);
+  // Where every part of every fish is comes from koi.js, as a small table the graphics chip reads: 12 points along the spine, then mouth, gills and fins.
+  const NF = SPEC.fishCount, fg = model('fish', 1), poseT = new T.DataTexture(new Float32Array(ROW * 4 * NF), ROW, NF, T.RGBAFormat, T.FloatType), KIND_ = [[.80, .255, .030, 0], [.76, .70, .61, 1], [.33, .190, .062, 0], [.085, .105, .130, 3], [.74, .47, .090, 0], [.77, .71, .62, 2]];      // plain orange, white with red, tea brown, blue-grey net, gold, white with red and black
+  fg.setAttribute('aHue', new T.InstancedBufferAttribute(new Float32Array(KIND_.flat()), 4)); const koiU = { uPose: { value: poseT } };
+  const koiBend = `uniform sampler2D uPose;
+    vec3 koiBend(vec3 p, vec3 c, float fin, inout vec3 n){
+      vec4 M = texelFetch(uPose, ivec2(${JOINTS}, gl_InstanceID), 0), W = texelFetch(uPose, ivec2(${JOINTS + 1}, gl_InstanceID), 0); float sd = p.x < 0. ? -1. : 1.;
+      if (fin < .5) {                                              // the mouth: lips pushed forward into a ring. The gill covers: lifted at the back edge
+        float k = c.r * 2. - 1., d = .5 - p.z, o = M.x * c.g; vec2 dir = vec2(sd * sqrt(max(1. - k * k, 0.)), k); float rt = c.b > .5 ? .0235 : .0260 + .28 * max(d, 0.);
+        p.xy = mix(p.xy, vec2(0., -.006) + dir * rt, o); p.z += .030 * o; p.y -= .010 * o * max(-k, 0.);
+        float g = smoothstep(.13, .225, d) * (1. - smoothstep(.228, .262, d)) * smoothstep(.85, .2, abs(k)); p.x += sd * g * .015 * M.y; n.z -= g * M.y * .8;
+      } else if (c.r > .7) {                                        // breast and belly fins: fold along the body, scull up and down, the soft tip trailing
+        bool br = c.r < .9; vec3 b = br ? vec3(sd * .058, -.040, .235) : vec3(sd * .032, -.074, .052), q = p - b; float sp = sd > 0. ? M.w : M.z, fl = sd > 0. ? W.y : W.x; if (!br) { sp = mix(.45, sp, .5); fl *= .35; }
+        float a = (1. - sp) * 1.02, x = abs(q.x), lift = fl * (.22 + .50 * c.b); vec2 r = vec2(x * cos(a) + q.z * sin(a), q.z * cos(a) - x * sin(a)); q = vec3(sd * r.x, q.y * (.4 + .6 * sp) + lift * length(r), r.y); p = b + q; n = normalize(vec3(-sd * lift, 1., .0));
+      } else if (c.r > .3 && c.r < .5) p.y -= (1. - W.z) * c.b * .046;
+      float s = (.5 - p.z) * ${(JOINTS - 1).toFixed(1)}, i = clamp(floor(s), 0., ${(JOINTS - 2).toFixed(1)}), f = s - i, h = ${(1 / (JOINTS - 1)).toFixed(6)}; vec4 A = texelFetch(uPose, ivec2(int(i), gl_InstanceID), 0), B = texelFetch(uPose, ivec2(int(i) + 1, gl_InstanceID), 0);
+      vec2 ta = -vec2(sin(A.z), cos(A.z)) * h, tb = -vec2(sin(B.z), cos(B.z)) * h, at; if (f < 0.) at = A.xy + ta * f; else if (f > 1.) at = B.xy + tb * (f - 1.); else { float f2 = f * f, f3 = f2 * f; at = A.xy * (2. * f3 - 3. * f2 + 1.) + ta * (f3 - 2. * f2 + f) + B.xy * (3. * f2 - 2. * f3) + tb * (f3 - f2); }
+      float g = mix(A.z, B.z, clamp(f, 0., 1.)), sg = sin(g), cg = cos(g); n = vec3(cg * n.x + sg * n.z, n.y, cg * n.z - sg * n.x); return vec3(at.x + cg * p.x, p.y + mix(A.w, B.w, clamp(f, 0., 1.)), at.y - sg * p.x);
+    }
+`;
+  const fishMesh = new T.InstancedMesh(fg, std({ vertexColors: true, roughness: .42, side: T.DoubleSide }, { env: .16, noSpec: 'mix(.20, .9, smoothstep(-.014, .004, vW.y)) * (1. - .8 * vFin)', keepColor: true, uniforms: koiU, vhead: 'attribute vec4 aHue; attribute float aX; varying float vFin, vFlash; varying vec4 vHue;\n' + koiBend,
+    vert: 'vFin = aX; vHue = aHue; vFlash = texelFetch(uPose, ivec2(' + (JOINTS + 1) + ', gl_InstanceID), 0).w; { vec3 kn = normal; transformed = koiBend(position, color, aX, kn); vNormal = normalize(normalMatrix * (mat3(instanceMatrix) * kn)); }', fhead: 'varying float vFin, vFlash; varying vec4 vHue;',
+    color: `float s = .5 - vL.z, up = vColor.r, kk = up * 2. - 1.; vec3 base = vHue.rgb, pale = vec3(.74, .63, .50), fc; float flank = smoothstep(.20, .42, up) * (1. - smoothstep(.62, .84, up)) * (1. - vFin), rough_ = 0.;
+      vec2 blot = vec2(n3(vec3(s * 6.2, vL.x * 11., vHue.w * 7.3 + 1.7)), n3(vec3(s * 15., vL.x * 30., vHue.w * 3.1 + 9.)));
+      if (vFin < .5) {
+        float ang = acos(clamp(kk, -1., 1.)); vec2 q = vec2(s * 40., ang * 4.1); float fw = max(fwidth(q.x), fwidth(q.y)); q.x += .5 * mod(floor(q.y), 2.); vec2 f = fract(q) - .5; float edge = smoothstep(.30, .56, length(f * vec2(1., 1.08))), on = smoothstep(.215, .29, s) * (1. - smoothstep(.76, .86, s)) * (1. - smoothstep(.40, 1.1, fw));
+        fc = base; if (vHue.w > .5 && vHue.w < 2.5) { float red = smoothstep(.50, .56, blot.x + .10 * (up - .6) + .10 * smoothstep(.2, .05, s)); fc = mix(base, vec3(.70, .125, .020), red * smoothstep(.28, .50, up)); if (vHue.w > 1.5) fc = mix(fc, vec3(.030, .028, .030), smoothstep(.66, .71, blot.y) * smoothstep(.5, .7, up)); }
+        vec3 belly = vHue.w > 2.5 ? vec3(.52, .24, .08) : mix(fc, pale, .55); fc = mix(belly, fc, smoothstep(.16, .46, up)); fc *= mix(1., .74, smoothstep(.72, 1., up) * step(vHue.w, .5)); fc *= .86 + .28 * n3(vL * 55.);
+        fc *= mix(1., vHue.w > 2.5 ? mix(.75, 2.1, edge) : mix(1.10, .68, edge), on); fc *= 1. - .10 * smoothstep(.10, .20, s) * smoothstep(.235, .225, s);                                   // scales, each with its darker rim
+        float gill = (s - .228 - .016 * (1. - kk * kk)) / .0055; fc *= 1. - .52 * exp(-gill * gill) * (1. - smoothstep(.45, .75, kk)) * smoothstep(-1., -.6, kk); fc *= 1. + .18 * exp(-pow((s - .215 - .016 * (1. - kk * kk)) / .010, 2.)) * (1. - smoothstep(.45, .75, kk));
+        fc = mix(fc, fc * .45, exp(-dot(vec2((s - .046) / .005, (abs(vL.x) - .017) / .005), vec2((s - .046) / .005, (abs(vL.x) - .017) / .005))) * step(.5, up));                            // nostrils
+        float e = length(vec2(s - .098, vL.y - .016)) / .0125; fc = mix(fc, vec3(.40, .27, .075), 1. - smoothstep(.92, 1.06, e)); fc = mix(fc, vec3(.006), 1. - smoothstep(.56, .66, e)); rough_ = 1. - smoothstep(.95, 1.05, e);
+        fc = mix(fc, mix(fc, vec3(.50, .23, .16), .5), smoothstep(.75, 1., vColor.g)); fc = mix(fc, vec3(.060, .014, .012), step(.5, vColor.b) * smoothstep(.985, .88, vColor.g));
+      } else { float rays = .5 + .5 * cos(vColor.g * (up < .3 ? 13. : up < .5 ? 15. : 9.) * 6.2832), fw = fwidth(vColor.g) * 13.; rays = mix(rays, .5, smoothstep(.25, .6, fw)); fc = mix(base * .80, mix(base, vHue.w > 2.5 ? vec3(.20, .22, .25) : pale, .62), smoothstep(.0, .75, vColor.b)); if (vHue.w > .5 && vHue.w < 2.5 && up < .5) fc = mix(fc, vec3(.66, .16, .04), .55 * smoothstep(.5, .6, blot.x)); fc *= .64 + .50 * rays * (1. - .4 * vColor.b); }
+      fc = mix(fc, mix(fc, vec3(.90, .86, .76), .5), flank * vFlash * .45); diffuseColor.rgb = fc;`,
+    rough: 'roughnessFactor = mix(mix(roughnessFactor, .30, vFlash), .08, rough_);', out: 'dirL += diffuseColor.rgb * uKeyCol * (.030 + .11 * vFin) * uDay + vec3(.80, .82, .74) * flank * vFlash * (uKeyCol * .022 + ambL * .22);' }), NF);
   fishMesh.castShadow = true; fishMesh.receiveShadow = true; fishMesh.frustumCulled = false; scene.add(fishMesh);
+  { const d = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide }); d.onBeforeCompile = q => { q.uniforms.uPose = koiU.uPose; q.vertexShader = 'attribute vec3 color; attribute float aX;\n' + koiBend + q.vertexShader.replace('#include <begin_vertex>', 'vec3 kn = vec3(0., 1., 0.); vec3 transformed = koiBend(position, color, aX, kn);'); }; fishMesh.customDepthMaterial = d; }          // the shadow on the floor bends with him
 
   // ---- dragonfly
   const fly = new T.Group(); scene.add(fly); const DS = .165;
@@ -443,7 +471,7 @@ export async function start(canvas, hooks = {}) {
         vec4 q = uReflMat * vec4(vP, 1.); vec2 mu = q.xy / q.w + N.xz * vec2(.30, .85) * clamp(1.5 / vZ + .35, 0., 1.); float lod = clamp(2.2 - vZ * .35, 0., 1.2) * mix(.3, 1., uDay); mu = clamp(mu, vec2(.002), vec2(.998)); vec3 mir = texture2D(uRefl, mu, lod).rgb; if (${lite ? 'false' : 'lod > .3'}) { vec2 o = vec2(.0052, .0088) * lod; mir = mir * .28 + .18 * (texture2D(uRefl, mu + o, lod).rgb + texture2D(uRefl, mu - o, lod).rgb + texture2D(uRefl, mu + o * vec2(1., -1.), lod).rgb + texture2D(uRefl, mu - o * vec2(1., -1.), lod).rgb); }
         float F = min(.02 + .98 * pow(1. - cs, 5.), 1.); F = min(1., F * mix(1.5, 2.6, uDay)); vec3 H = normalize(V - uKeyDir); float nh = max(dot(N, H), 0.), a2 = .0009, k = nh * nh * (a2 - 1.) + 1.; float glint = a2 / (3.1416 * k * k);
         vec3 c = mix(body, mir, F) + mir * (1. - F) * mix(.10, .28, uDay) * smoothstep(.10, .60, max(mir.r, mir.b)) * smoothstep(14., 5., vZ) * mix(.9 * smoothstep(3.9, 5.6, vZ), 1., smoothstep(-.02, .12, mir.r - mir.b)) + min(uKeyCol * sun * glint * F * .30, vec3(3.));
-        float line = exp(-flatD / .010) * step(behind, vZ + .5) + .35 * exp(-flatD / .045) * step(behind, vZ + .5); c *= 1. - .78 * clamp(line, 0., 1.); c += (uKeyCol * sun * .010 + uFillCol * .018) * smoothstep(.012, .020, flatD) * smoothstep(.040, .026, flatD) * step(behind, vZ + .5);                 // the dark line where something meets the water
+        float lw = clamp(fwidth(flatD) * 4., .0022, .010), line = exp(-flatD / lw) * step(behind, vZ + .5) + .35 * exp(-flatD / (lw * 4.5)) * step(behind, vZ + .5); c *= 1. - .78 * clamp(line, 0., 1.); c += (uKeyCol * sun * .010 + uFillCol * .018) * smoothstep(.012, .020, flatD) * smoothstep(.040, .026, flatD) * step(behind, vZ + .5);                 // the dark line where something meets the water
         float ft = froth(vP.xz, uFoam) + froth(vP.xz, uFoam2); c = mix(c, uKeyCol * (.035 + .085 * sun) + uFillCol * .30, min(ft, 1.) * .80);
         if (uFlyD.z > .01) { vec3 rr = reflect(-V, normalize(vec3(N.x * .6, N.y, N.z * .6))); vec3 sg = vec3(uFlyD.x, 0., uFlyD.y) * -.155, ca = cross(uFly - sg * .35 - vP, rr), cb = cross(sg, rr); float m = length(ca + cb * clamp(-dot(ca, cb) / max(dot(cb, cb), 1e-5), 0., 1.)); float w = length(cross(uFly + vec3(uFlyD.x, 0., uFlyD.y) * .02 - vP, rr)); c *= 1. - uFlyD.z * (.85 * smoothstep(.018, .004, m) + .30 * smoothstep(.075, .030, w)); }   // insects show here only when they are low
         gl_FragColor = vec4(c, vZ); }` })); water.frustumCulled = false;
@@ -583,37 +611,23 @@ export async function start(canvas, hooks = {}) {
   // -------------------------------------------------------------------------
   const hear = (name, v, x) => { if (hooks.sound) hooks.sound(name, v, x); }; let dragOn = false; const afloat = makeFloats({ digits, group: floats, home: [-.785, 0, .785], ring: (x, z, a) => ring(x, z, a), sound: hear });
   let now = 0; const B = rng(1234), br = (a, b) => a + (b - a) * B();
-  const FOOD = 44, food = [], crumbG = new T.IcosahedronGeometry(1, 1), crumbs = new T.InstancedMesh(crumbG, std({ roughness: .75 }, { env: .3, color: 'diffuseColor.rgb *= .7 + .6 * n3(vL * 2.3 + vW * 40.);' }), FOOD); crumbs.count = 0; crumbs.castShadow = true; crumbs.frustumCulled = false; scene.add(crumbs); for (let i = 0; i < FOOD; i++) crumbs.setColorAt(i, [C3(.52, .27, .07), C3(.44, .19, .05), C3(.58, .36, .12)][i % 3]);
+  const FOOD = 64, food = [], crumbG = new T.IcosahedronGeometry(1, 1), crumbs = new T.InstancedMesh(crumbG, std({ roughness: .75 }, { env: .3, color: 'diffuseColor.rgb *= .7 + .6 * n3(vL * 2.3 + vW * 40.);' }), FOOD); crumbs.count = 0; crumbs.castShadow = true; crumbs.frustumCulled = false; scene.add(crumbs); for (let i = 0; i < FOOD; i++) crumbs.setColorAt(i, [C3(.52, .27, .07), C3(.44, .19, .05), C3(.58, .36, .12)][i % 3]);
   const EMERGE = ROCKS.filter(([, , y, , q]) => y + q * .66 > -.05).map(([, x, , z, q]) => [x, z, q * .80]);
   const openWater = (x, z) => !(x > perch.position.x - .98 * perch.scale.x && Math.abs(z - perch.position.z) < .50 * perch.scale.x) && z > -4 && z < 3.1 && !EMERGE.some(([a, b, q]) => Math.hypot(x - a, z - b) < q) && !pads.some(p => Math.hypot(x - p.position.x, z - p.position.z) < p.userData.r * .95) && afloat.clear(x, z, .03);
-  function dropFood(x, z) { if (food.length >= FOOD) return false; for (let i = 0; i < 7; i++) { const a = B() * 6.283, q = Math.sqrt(B()) * (.10 + .03 * i), fx = x + Math.cos(a) * q, fz = z + Math.sin(a) * q; if (openWater(fx, fz)) { food.push({ x: fx, z: fz, y: br(.34, .46), vy: 0, vx: br(-.1, .1), vz: br(-.1, .1), t: now, wet: 0, r: br(.0160, .0225), spin: B() * 6 }); return true; } } return false; }
+  function dropFood(x, z) { if (food.length >= FOOD) return false; for (let i = 0; i < 7; i++) { const a = B() * 6.283, q = Math.sqrt(B()) * (.10 + .03 * i), fx = x + Math.cos(a) * q, fz = z + Math.sin(a) * q; if (openWater(fx, fz)) { food.push({ x: fx, z: fz, y: br(.34, .46), vy: 0, vx: br(-.1, .1), vz: br(-.1, .1), t: now, wet: 0, r: br(.0062, .0098), spin: B() * 6 }); return true; } } return false; }
   const FM = new T.Matrix4(), FQ = new T.Quaternion(), FE = new T.Euler(); let fedAt = -99, fedX = 0, fedZ = 0;
   function moveFood(dt) {
-    for (let i = food.length; i--;) { const c = food[i]; if (!c.wet) { c.vy -= 9.81 * dt; c.y += c.vy * dt; c.x += c.vx * dt; c.z += c.vz * dt; if (c.y < .006) { c.wet = now; c.y = .006; c.vx *= .25; c.vz *= .25; ring(c.x, c.z, .045); hear('pellet', 1, c.x); } } else { c.vx *= Math.exp(-dt * 1.6); c.vz *= Math.exp(-dt * 1.6); c.x += c.vx * dt; c.z += c.vz * dt; const age = now - c.wet; c.y = age < 24 ? .005 + .003 * Math.sin(now * 2.6 + c.spin * 5) - .010 * Math.exp(-age * 5) * Math.cos(age * 16) : c.y - dt * .05; if (c.y < -.5) { food.splice(i, 1); continue; } } }
+    for (let i = food.length; i--;) { const c = food[i]; if (c.by) continue; if (!c.wet) { c.vy -= 9.81 * dt; c.y += c.vy * dt; c.x += c.vx * dt; c.z += c.vz * dt; if (c.y < .006) { c.wet = now; c.y = .006; c.vx *= .25; c.vz *= .25; ring(c.x, c.z, .022); hear('pellet', .7, c.x); } } else { c.vx *= Math.exp(-dt * 1.6); c.vz *= Math.exp(-dt * 1.6); c.x += c.vx * dt; c.z += c.vz * dt; const age = now - c.wet; c.y = age < 24 ? .005 + .003 * Math.sin(now * 2.6 + c.spin * 5) - .010 * Math.exp(-age * 5) * Math.cos(age * 16) : c.y - dt * .05; if (c.y < -.5) { food.splice(i, 1); continue; } } }
     food.forEach((c, i) => crumbs.setMatrixAt(i, FM.compose(V3(c.x, c.y, c.z), FQ.setFromEuler(FE.set(c.spin, c.spin * 2 + (c.wet ? 0 : now * 5), 0)), V3(c.r, c.r * .8, c.r)))); crumbs.count = food.length; crumbs.instanceMatrix.needsUpdate = true;
   }
-  const school = { x: 0, z: 1.75, tx: .2, tz: 1.7, next: 0 };
-  const fish = Array.from({ length: NF }, (_, i) => ({ x: br(-.8, .8), z: br(1.2, 2.2), y: -lerp(...SPEC.fishDepth, (i + .5) / NF), base: lerp(...SPEC.fishDepth, (i + .5) / NF), yaw: br(0, 6.3), rate: 0, v: 0, amp: .1, ph: br(0, 9), st: 'glide', end: br(.2, 1.5), ox: br(-.55, .55), oz: br(-.35, .35), len: br(.36, .47), tone: i === 5 ? .95 : B() * .8, flash: 0, roll: 0, rise: 0, bend: 0, up: 0, chew: 0, think: 0, food: null }));
-  let riseAt = 5.5, scare = -9, scareX = 0, scareZ = 0;
+  const school = { x: 0, z: 1.55, tx: .2, tz: 1.5, next: 0 };
+  let scare = -9, scareX = 0, scareZ = 0; const koi = makeKoi({ count: NF, depth: SPEC.fishDepth, random: B, rocks: EMERGE, ring: (x, z, a) => ring(x, z, a), sound: (n, v, x) => hear(n, v, x), bubble: (x, z) => { for (let k = 0; k < 2; k++) spawn(x + br(-.01, .01), -.05 - .02 * k, z + br(-.01, .01), 0, .09, 0, -br(.0022, .0040)); } }), fish = koi.fish; poseT.image.data = koi.pose;
+  const waters = { food, home: school, scare: { t: -9, x: 0, z: 0 }, sx: 1 };
   function swimFish(dt) {
-    if (now > school.next) { school.tx = br(-.75, .55) * sx; school.tz = br(1.25, 2.15); school.next = now + br(5, 10); } school.x += (school.tx - school.x) * dt * .35; school.z += (school.tz - school.z) * dt * .35;
-    if (now > riseAt) { const f = fish[B() * NF | 0]; if (!f.rise) { f.rise = now; f.hit = false; } riseAt = now + br(9, 16); }
-    const pick = food.some(c => c.wet && c.y > -.03); if (now - fedAt < 5 && !pick) { school.tx = fedX; school.tz = clamp(fedZ, -1.6, 2.3); school.next = Math.max(school.next, now + 2); }
-    fish.forEach((f, i) => {
-      // hungry: take the nearest crumb nobody closer is after
-      if (pick && now - scare > 1.3) { if (!f.food || !food.includes(f.food) || now > f.think) { f.think = now + br(.3, .6); let best = null, bd = 9; for (const c of food) if (c.wet && c.y > -.03) { const d = Math.hypot(c.x - f.x, c.z - f.z) + (fish.some(o => o !== f && o.food === c) ? .55 : 0); if (d < bd) { bd = d; best = c; } } f.food = bd < 4.5 ? best : null; } } else f.food = null;
-      if (now > f.end) { const r = B(); if (f.st === 'flick') { f.st = 'glide'; f.end = now + br(.9, 2.6); } else if (f.st === 'glide') { f.st = r < .5 ? 'pause' : 'flick'; f.end = now + (f.st === 'pause' ? br(.7, 2.8) : br(.35, .8)); } else { f.st = 'flick'; f.end = now + br(.35, .85); } if (f.st === 'flick') { f.ox = clamp(f.ox + br(-.3, .3), -.75, .75); f.oz = clamp(f.oz + br(-.2, .2), -.42, .42); } }
-      const spook = now - scare < 1.3, dx = spook ? f.x - scareX : school.x + f.ox * sx - f.x, dz = spook ? f.z - scareZ : school.z + f.oz - f.z, eat = !spook && f.food, mx = f.x + Math.sin(f.yaw) * f.len * .46, mz = f.z + Math.cos(f.yaw) * f.len * .46, ed = eat ? Math.hypot(eat.x - mx, eat.z - mz) : 9, want = eat ? Math.atan2(eat.x - f.x, eat.z - f.z) : Math.atan2(dx, dz); let dy = ((want - f.yaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
-      const far = Math.hypot(dx, dz), flick = f.st === 'flick' || spook || (eat && ed > .30), tr = eat ? clamp(dy * 4.2, -3.6, 3.6) : clamp(dy * (flick ? 2.6 : .7), -3.1, 3.1) * (far < .12 && !spook ? .2 : 1); f.rate += (tr - f.rate) * Math.min(1, dt * 7); f.yaw += f.rate * dt;
-      const tv = spook ? 1.1 : eat ? (now < f.chew ? .03 : Math.max(.10, Math.min(.80, ed * 1.5)) * Math.max(.16, Math.cos(dy))) : flick ? .46 : f.st === 'pause' ? .012 : 0; f.v += (tv - f.v) * Math.min(1, dt * (flick || eat ? 5 : f.st === 'pause' ? 2.2 : .75)); const ta = flick ? 1 : f.st === 'pause' ? .10 : .20; f.amp += (ta - f.amp) * Math.min(1, dt * 6); f.ph += dt * (flick ? 19 : 3.2 + f.v * 9);
-      f.x += Math.sin(f.yaw) * f.v * dt; f.z += Math.cos(f.yaw) * f.v * dt; f.z = clamp(f.z, -2.6, 2.75); for (const [a, b, q] of EMERGE) { const ex = f.x - a, ez = f.z - b, l = Math.hypot(ex, ez), o = q + .07 - l; if (o > 0) { f.x += ex / l * o; f.z += ez / l * o; } } for (let j = 0; j < i; j++) { const g = fish[j], ex = f.x - g.x, ez = f.z - g.z, l = Math.hypot(ex, ez) + 1e-5, o = .15 - l; if (o > 0) { const q = o / l * Math.min(.5, dt * 5); f.x += ex * q; f.z += ez * q; g.x -= ex * q; g.z -= ez * q; } } f.bend += (-f.rate * .5 - f.bend) * Math.min(1, dt * 8);
-      let y = -clamp(f.base + .035 * Math.sin(now * .31 + i * 2.1), ...SPEC.fishDepth);
-      if (f.rise) { const a = now - f.rise; y = lerp(y, -.018, ease(0, 1.5, a) * (1 - ease(1.75, 3.3, a))); if (a > 1.5 && !f.hit) { f.hit = true; ring(f.x + Math.sin(f.yaw) * f.len * .4, f.z + Math.cos(f.yaw) * f.len * .4, .17); } if (a > 3.3) f.rise = 0; }
-      f.up += ((eat && ed < .55 ? 1 : 0) - f.up) * Math.min(1, dt * (eat ? 4.5 : 1.8)); y = lerp(y, -.030, f.up); f.y = y;
-      if (eat && ed < .055 && f.up > .72 && now > f.chew) { food.splice(food.indexOf(eat), 1); f.food = null; f.chew = now + br(.45, 1.1); ring(eat.x, eat.z, .085); hear('nibble', 1, eat.x); fedAt = now; fedX = eat.x; fedZ = eat.z; }
-      const turning = ease(1.15, 2.1, Math.abs(f.rate)); f.flash += (turning - f.flash) * Math.min(1, dt * (turning > f.flash ? 16 : 5)); f.roll += (clamp(f.rate * .34, -.75, .75) - f.roll) * Math.min(1, dt * 7);
-      EU.set(-.26 * f.up * (eat ? 1 : .2) + (f.rise ? -.32 * (1 - ease(1.6, 2.4, now - f.rise)) * ease(0, .5, now - f.rise) : 0), f.yaw, -f.roll, 'YXZ'); M4.compose(V3(f.x, f.y, f.z), Q4.setFromEuler(EU), V3(f.len * 1.55, f.len * 1.05, f.len)); fishMesh.setMatrixAt(i, M4); swim.setXYZW(i, f.ph, f.amp, f.bend, 0); look.setXY(i, f.flash, f.tone);
-    }); EU.order = 'XYZ'; fishMesh.instanceMatrix.needsUpdate = swim.needsUpdate = look.needsUpdate = true;
+    if (now > school.next) { school.tx = br(-.75, .55) * sx; school.tz = br(1.0, 1.75); school.next = now + br(5, 10); } school.x += (school.tx - school.x) * dt * .35; school.z += (school.tz - school.z) * dt * .35;
+    if (now - fedAt < 5) { school.tx = fedX; school.tz = clamp(fedZ, -1.6, 2.3); school.next = Math.max(school.next, now + 2); }
+    waters.scare.t = scare; waters.scare.x = scareX; waters.scare.z = scareZ; waters.sx = sx; koi.step(now, dt, waters); poseT.needsUpdate = true;
+    EU.order = 'YXZ'; fish.forEach((f, i) => { EU.set(-f.pitch, f.yaw, -f.roll, 'YXZ'); fishMesh.setMatrixAt(i, M4.compose(V3(f.x, f.y, f.z), Q4.setFromEuler(EU), V3(f.len, f.len, f.len))); }); EU.order = 'XYZ'; fishMesh.instanceMatrix.needsUpdate = true;
   }
   const dk = { a: 4.40, x: 0, z: 0, yaw: 0 }, DA = 5.2;
   function moveDuck(dt) { const rate = .165 / Math.hypot(DA * Math.sin(dk.a),   .22 * Math.cos(dk.a) + .02); dk.a += dt * Math.min(rate, .5); dk.x = Math.cos(dk.a) * DA; dk.z = -1.55 - .22 * Math.sin(dk.a); const vx = -Math.sin(dk.a) * DA, vz = -.22 * Math.cos(dk.a), l = Math.hypot(vx, vz); const want = Math.atan2(vx, vz); let d = ((want - dk.yaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; dk.yaw += d * Math.min(1, dt * 1.5);
@@ -666,7 +680,7 @@ export async function start(canvas, hooks = {}) {
   function handle() {                                                                                // once a frame
     if (calm) return; const active = hand.here || now - hand.seen < 3.5; if (active) aimAt(hand.x, hand.y);
     if (hand.down === 'float') { if (!hand.pulled && Math.hypot(hand.x - hand.sx, hand.y - hand.sy) > .012) { hand.pulled = true; afloat.grab(hand.k, hand.ax, hand.az); } if (hand.pulled && ray.ray.intersectPlane(held, hit)) { const far = Math.hypot(hit.x - cam.position.x, hit.z - cam.position.z); if (far < 12) afloat.drag(hand.ax + hit.x - hand.gx, hand.az + hit.z - hand.gz); } }
-    if (hand.down === 'water' && now - hand.t0 > .34 && now > hand.feed && onWater()) { hand.feed = now + .15; fedAt = now; fedX = hit.x; fedZ = hit.z; dropFood(hit.x, hit.z); }
+    if (hand.down === 'water' && now - hand.t0 > .34 && now > hand.feed && onWater()) { hand.feed = now + .15; fedAt = now; fedX = hit.x; fedZ = hit.z; dropFood(hit.x, hit.z); if (B() < .4) dropFood(hit.x, hit.z); }
     if (!active) rig.watch(null, 0); else { const d = frogFar(), see = onWater() && hit.z > -6 ? V3(hit.x, clamp((2.2 - hit.z) * .10, 0, .5), Math.max(hit.z, -2.5)) : V3(hit.x * .5, .5, -2.5); rig.watch(hand.down === 'float' ? V3(afloat.bodies[hand.k].x, .3, afloat.bodies[hand.k].z) : see, 1 - ease(.55, 1.7, d)); }
     if (hand.mouse) { const over = hand.down === 'float' ? 'grabbing' : !hand.here ? '' : onFrog(1) ? 'pointer' : hand.down ? '' : (hand.look = (hand.look || 0) + 1) % 3 ? hand.was || '' : hand.was = onFloat() ? 'grab' : ''; if (over !== hand.over) canvas.style.cursor = hand.over = over; }
   }
@@ -788,6 +802,6 @@ export async function start(canvas, hooks = {}) {
     dive() { if (rig.busy) return false; if (calm) { hooks.found && hooks.found(); return true; } const q = perch.scale.x * lerp(.84, 1, kw); rig.dive(now, V3(frogAt.x - br(1.22, 1.34) * q, 0, frogAt.z - br(.12, .30)), V3(frogAt.x - .68 * q, 0, frogAt.z - br(.16, .26)), () => hooks.found && hooks.found()); return true; },
     frame(dt) { step(dt); draw(); },
     stop() { stopped = true; cancelAnimationFrame(raf); watchSize.disconnect(); renderer.dispose(); renderer.forceContextLoss(); },
-    advance(sec) { for (let i = 0, n = Math.round(sec * 60); i < n; i++) step(1 / 60); draw(true); }, get busy() { return rig.busy; }, rig: () => rig, info: () => ({ level, quality, size, aim: Q.fps || 60, calls: renderer.info.render.calls, ms: slow, gpu, timer: !!timer, fly: fly.position.toArray(), duck: dk.x, day }), spec: SPEC
+    advance(sec) { for (let i = 0, n = Math.round(sec * 60); i < n; i++) step(1 / 60); draw(true); }, get busy() { return rig.busy; }, rig: () => rig, koi, walk(sec) { for (let i = 0, n = Math.round(sec * 60); i < n; i++) step(1 / 60); }, seen(x, y, z) { const v = V3(x, y < 0 ? y * SPEC.apparentDepth : y, z).project(cam); return [v.x, v.y]; }, info: () => ({ level, quality, size, aim: Q.fps || 60, calls: renderer.info.render.calls, ms: slow, gpu, timer: !!timer, fly: fly.position.toArray(), duck: dk.x, day }), spec: SPEC
   };
 }
