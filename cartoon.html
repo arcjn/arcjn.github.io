@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>404 in the pond</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cellipse cx='16' cy='19' rx='15' ry='11' fill='%2356b948'/%3E%3Ccircle cx='8' cy='9' r='6' fill='%23fff' stroke='%2356b948' stroke-width='3'/%3E%3Ccircle cx='24' cy='9' r='6' fill='%23fff' stroke='%2356b948' stroke-width='3'/%3E%3Ccircle cx='9' cy='9' r='2.5'/%3E%3Ccircle cx='23' cy='9' r='2.5'/%3E%3Cpath d='M8 20Q16 26 24 20' fill='none' stroke='%230f2f38' stroke-width='2'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:"Titan One";src:url(/fonts/titan-one.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Baloo 2";font-weight:500;src:url(/fonts/baloo-2.woff2) format("woff2");font-display:swap}
+/* Day: butter sky, teal pond, coral floats. Night: the same pond under a moon, with fireflies. */
+:root{color-scheme:light dark;
+--ink:light-dark(#0f2f38,#071a24);--sky1:light-dark(#ffc94a,#141b45);--sky2:light-dark(#fff0b5,#4a4a97);
+--sun:light-dark(#fffaf0,#fff1c4);--cloud:light-dark(#fffdf3,#5f62ad);--far:light-dark(#b8d673,#2d4f74);--near:light-dark(#6dbb5f,#1f5a5e);--bank:light-dark(#3f9450,#16464a);
+--w1:light-dark(#35c0ab,#1b7f8a);--w2:light-dark(#118287,#0d5262);--w3:light-dark(#0a5560,#062b3a);--wave:light-dark(#8fe6d3,#4fb3b6);
+--coral:light-dark(#ff6a56,#ff7462);--coral2:light-dark(#d8402f,#b93a3a);--cream:light-dark(#fff4d9,#ffeccb);--cream2:light-dark(#ecd3a4,#c9ab8c);
+--leaf:light-dark(#56b948,#3f9a58);--leaf2:light-dark(#2f8a3e,#226a48);--butter:#ffd25e;--fly:light-dark(transparent,#fff3a0);--halo:light-dark(#fffaf0,#8f86d8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--w3);color:#fff8e4;font:500 18px/1.45 "Baloo 2","Trebuchet MS",sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+main{position:relative;height:100%;min-height:620px;overflow:hidden}
+#pond{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.o{stroke:var(--ink);stroke-width:5;stroke-linejoin:round;stroke-linecap:round}
+.t{fill:none;stroke-linejoin:round;stroke-linecap:round}
+.bob{animation:bob 3.6s ease-in-out infinite alternate}.b2{animation-duration:3.1s;animation-delay:-1.4s}.b3{animation-duration:4s;animation-delay:-2.3s}
+@keyframes bob{from{transform:translateY(-4px)}to{transform:translateY(8px)}}
+.ring{fill:none;stroke:var(--wave);stroke-width:4;transform-box:fill-box;transform-origin:center;animation:ring 3.6s linear infinite}
+@keyframes ring{from{transform:scale(.75);opacity:.95}to{transform:scale(1.45);opacity:0}}
+.drip{fill:none;stroke:#dffbf1;stroke-width:5;transform-box:fill-box;transform-origin:center;animation:drip 1.5s ease-out both;pointer-events:none}
+@keyframes drip{from{transform:scale(.08);opacity:1}to{transform:scale(1);opacity:0}}
+.drop{fill:#dffbf1;animation:drop .7s cubic-bezier(.2,.7,.6,1) both;pointer-events:none}
+@keyframes drop{0%{transform:translate(0,0)}50%{transform:translate(calc(var(--x)*.6),var(--y))}100%{transform:translate(var(--x),10px);opacity:0}}
+.rise{animation:rise .6s cubic-bezier(.3,1.5,.6,1) both}@keyframes rise{from{transform:translateY(120px)}}
+.sway{animation:sway 5s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 100%}@keyframes sway{from{transform:rotate(-2deg)}to{transform:rotate(3deg)}}
+.drift{animation:drift 60s ease-in-out infinite alternate}@keyframes drift{from{transform:translateX(-60px)}to{transform:translateX(90px)}}
+.slide{animation:slide 6s ease-in-out infinite alternate}@keyframes slide{from{transform:translateX(-14px)}to{transform:translateX(14px)}}
+.lid{opacity:0;animation:blink 4.6s infinite}@keyframes blink{0%,94%{opacity:0}95%,99%{opacity:1}100%{opacity:0}}
+.dragon{animation:hover 9s ease-in-out infinite}@keyframes hover{0%,100%{transform:translate(0,0)}22%{transform:translate(46px,-34px)}30%{transform:translate(40px,-28px)}58%{transform:translate(-60px,-14px)}70%{transform:translate(-52px,-24px)}}
+.wing{transform-box:fill-box;transform-origin:50% 100%;animation:flap .14s linear infinite alternate}@keyframes flap{to{transform:scaleY(.55)}}
+.fly{fill:var(--fly)}.fly circle{animation:glow 3s ease-in-out infinite alternate}@keyframes glow{from{opacity:.1;transform:translate(0,0)}to{opacity:1;transform:translate(22px,-26px)}}
+#fr .leap{display:none}#fr.up .leap{display:inline}#fr.up .sit{display:none}
+</style>
+<main>
+<svg id="pond" viewBox="-80 3 1360 860" preserveAspectRatio="xMidYMid slice" role="img" aria-label="A cartoon pond with the number 404 floating in it as coral inflatables. A frog sits on the zero.">
+<defs>
+  <linearGradient id="gs" gradientUnits="userSpaceOnUse" x1="0" y1="-120" x2="0" y2="330"><stop style="stop-color:var(--sky1)"/><stop offset="1" style="stop-color:var(--sky2)"/></linearGradient>
+  <linearGradient id="gw" gradientUnits="userSpaceOnUse" x1="0" y1="330" x2="0" y2="660"><stop style="stop-color:var(--w1)"/><stop offset=".55" style="stop-color:var(--w2)"/><stop offset="1" style="stop-color:var(--w3)"/></linearGradient>
+  <clipPath id="above"><rect x="-2000" y="-2000" width="6000" height="2470"/></clipPath>
+  <clipPath id="up"><rect x="-200" y="-300" width="400" height="300"/></clipPath>
+  <clipPath id="fc"><rect id="fcr" x="-3000" y="-3000" width="8000" height="9000"/></clipPath>
+
+  <path id="f4" d="M334 190Q300 290 262 366H442M392 268V510"/>
+  <path id="f0" d="M600 190A88 145 0 0 1 600 480A88 145 0 0 1 600 190Z"/>
+  <g id="four" class="t">
+    <use href="#f4" style="stroke:var(--ink)" stroke-width="76"/>
+    <use href="#f4" style="stroke:var(--coral2)" stroke-width="64"/>
+    <use href="#f4" x="-5" y="-6" style="stroke:var(--coral)" stroke-width="47"/>
+    <path d="M317 190Q290 272 262 334M276 350H340M374 262V296M374 400V440" stroke="#fff" stroke-opacity=".75" stroke-width="9"/>
+    <circle cx="434" cy="372" r="9" style="fill:var(--cream);stroke:var(--ink)" stroke-width="4"/>
+  </g>
+  <g id="zero" class="t">
+    <use href="#f0" style="stroke:var(--ink)" stroke-width="76"/>
+    <use href="#f0" style="stroke:var(--coral2)" stroke-width="64"/>
+    <use href="#f0" style="stroke:var(--cream2);stroke-linecap:butt" stroke-width="64" pathLength="8"/>
+    <g stroke-dasharray="1 1" stroke-dashoffset=".5" style="stroke-linecap:butt"><path d="M600 190A88 145 0 0 1 600 480A88 145 0 0 1 600 190Z" pathLength="8" style="stroke:var(--coral2)" stroke-width="64"/></g>
+    <path d="M600 190A88 145 0 0 1 600 480A88 145 0 0 1 600 190Z" transform="translate(-5 -6)" style="stroke:var(--cream)" stroke-width="47"/>
+    <path d="M600 190A88 145 0 0 1 600 480A88 145 0 0 1 600 190Z" transform="translate(-5 -6)" pathLength="8" stroke-dasharray="1 1" stroke-dashoffset=".5" style="stroke:var(--coral);stroke-linecap:butt" stroke-width="47"/>
+    <path d="M497 300Q506 232 548 198M494 352V368" stroke="#fff" stroke-opacity=".8" stroke-width="9"/>
+  </g>
+
+  <g id="tree"><path d="M-7 0V-50H7V0Z" style="fill:var(--ink)" opacity=".55"/><circle cx="-26" cy="-62" r="32" style="fill:var(--bank)"/><circle cx="26" cy="-64" r="34" style="fill:var(--bank)"/><circle cy="-92" r="40" style="fill:var(--bank)"/><circle cx="-10" cy="-102" r="24" style="fill:var(--near)"/><circle cx="-36" cy="-70" r="14" style="fill:var(--near)"/></g>
+  <g id="cloud" style="fill:var(--cloud)"><rect x="-90" y="-28" width="180" height="42" rx="21"/><circle cx="-34" cy="-30" r="34"/><circle cx="22" cy="-40" r="44"/><circle cx="60" cy="-16" r="26"/></g>
+  <g id="duck">
+    <path class="o" d="M-50-22Q-62-44-44-40Q-20-34 6-36Q12-40 8-56A27 27 0 1 1 50-44Q56-20 40-4Q30 8 0 8H-20Q-46 6-50-22Z" style="fill:var(--butter)"/>
+    <path class="o" d="M52-64Q76-66 78-56Q72-46 52-50Z" fill="#ff8a3c"/><circle cx="36" cy="-64" r="5" style="fill:var(--ink)"/>
+    <path class="o" d="M-28-24Q-4-32 16-22Q8 0-10-2Q-26-6-28-24Z" fill="#ffe59a"/>
+  </g>
+  <g id="pad"><path class="o" d="M0 0L66-20A74 27 0 1 1 30-25Z" style="fill:var(--leaf)"/><path class="t" d="M-4 0L-52-8M-4 2L-40 16M2 4L30 18" style="stroke:var(--leaf2)" stroke-width="4"/></g>
+  <g id="lotus" class="o"><path d="M0 0Q-50-4-46-34Q-22-28 0 0Q50-4 46-34Q22-28 0 0Z" fill="#ffa7b5"/><path d="M0 2Q-34-18-22-50Q-4-36 0 2Q34-18 22-50Q4-36 0 2Z" fill="#ffc6cd"/><path d="M0 4Q-18-24 0-58Q18-24 0 4Z" fill="#fff0ee"/></g>
+  <g id="tail">
+    <path class="t" d="M0 0Q-4-130 8-250" style="stroke:var(--ink)" stroke-width="13"/><path class="t" d="M0 0Q-4-130 8-250" style="stroke:var(--leaf2)" stroke-width="5"/>
+    <rect class="o" x="-7" y="-236" width="27" height="78" rx="13.5" transform="rotate(3)" fill="#9a5a34"/><path class="t" d="M6-222V-178" stroke="#d08a55" stroke-width="5"/>
+  </g>
+  <g id="blade"><path class="o" d="M-11 0Q-20-120 34-214Q26-110 13 0Z" style="fill:var(--leaf)"/></g>
+
+  <g id="i0"><path class="o" d="M-26 20L-34-62L8-70L14-28Q52-24 56-2V20Z" fill="#a8643a"/><path class="o" d="M-38-62L10-72L12-54L-36-45Z" fill="#d79358"/><path class="t" d="M10-44L-4-40M13-30L-1-27" style="stroke:var(--cream)" stroke-width="5"/></g>
+  <g id="i1"><path class="t" d="M36-44Q72-50 68-24Q62-4 34-8" style="stroke:var(--ink)" stroke-width="17"/><path class="t" d="M36-44Q72-50 68-24Q62-4 34-8" stroke="#8fd3f0" stroke-width="7"/><path class="o" d="M-34-18Q-58-22-66-52L-50-58Q-44-38-28-38Z" fill="#8fd3f0"/><ellipse class="o" cy="-26" rx="44" ry="38" fill="#8fd3f0"/><path class="o" d="M-24-58Q0-78 24-58Z" fill="#c8ecfb"/><circle class="o" cy="-74" r="7" fill="#ff6a56"/><text y="-16" text-anchor="middle" font-family="Titan One,sans-serif" font-size="27" style="fill:var(--ink)">418</text></g>
+  <g id="i2" transform="rotate(24)"><path class="o" d="M-22 30V-36Q-22-50-9-56V-84H9V-56Q22-50 22-36V30Z" fill="#9be0a8"/><rect class="o" x="-10" y="-100" width="20" height="18" rx="4" fill="#c98d56"/><path class="o" d="M-10-34H10V12H-10Z" style="fill:var(--cream)" stroke-width="4"/><path class="t" d="M-4-24H4M-4-14H4" style="stroke:var(--ink)" stroke-width="3"/></g>
+  <g id="i3"><path class="o" d="M-34 30Q-44-40-4-74Q38-42 34 30Z" fill="#ff9a3d"/><path class="o" d="M-34-8Q-64-16-60 8L-34 14ZM34-8Q64-16 60 8L34 14Z" fill="#ffc46b"/><circle class="o" cx="-16" cy="-36" r="11" fill="#fff"/><circle class="o" cx="16" cy="-36" r="11" fill="#fff"/><path d="M-27-38H-5V-48H-27ZM5-38H27V-48H5Z" fill="#ff9a3d"/><path class="t o" d="M-27-37H-5M5-37H27"/><circle cx="-15" cy="-32" r="4" style="fill:var(--ink)"/><circle cx="17" cy="-32" r="4" style="fill:var(--ink)"/><path class="t o" d="M-12-10Q0-18 12-10"/><path class="t" d="M-13-16Q-30-14-34-2M13-16Q30-14 34-2" style="stroke:var(--ink)" stroke-width="4"/></g>
+</defs>
+
+<g id="back">
+  <rect x="-3000" y="-3000" width="8000" height="3400" fill="url(#gs)"/>
+  <circle cx="600" cy="290" r="330" style="fill:var(--halo)" opacity=".22"/><circle cx="600" cy="290" r="272" style="fill:var(--halo)" opacity=".4"/><circle cx="600" cy="290" r="214" style="fill:var(--sun)"/>
+  <g class="drift"><use href="#cloud" x="170" y="130"/><use href="#cloud" transform="translate(1075 92) scale(.8)"/><use href="#cloud" transform="translate(380 -130) scale(.9)"/><use href="#cloud" transform="translate(-280 110) scale(1.1)"/><use href="#cloud" transform="translate(1480 170)"/><use href="#cloud" transform="translate(880 -60) scale(.7)"/></g>
+  <path d="M-3000 340V250Q-2700 130-2400 250T-1800 250T-1200 250T-600 250T0 250T600 250T1200 250T1800 250T2400 250T3000 250T3600 250V340Z" style="fill:var(--far)"/>
+  <path d="M-2800 340V292Q-2600 212-2400 292T-2000 292T-1600 292T-1200 292T-800 292T-400 292T0 292T400 292T800 292T1200 292T1600 292T2000 292T2400 292T2800 292T3200 292V340Z" style="fill:var(--near)"/>
+  <use href="#tree" transform="translate(70 330)"/><use href="#tree" transform="translate(162 334) scale(.72)"/><use href="#tree" transform="translate(-130 330) scale(1.15)"/><use href="#tree" transform="translate(1112 332) scale(.8)"/><use href="#tree" transform="translate(1200 330) scale(1.1)"/><use href="#tree" transform="translate(1440 330)"/><use href="#tree" transform="translate(-360 332) scale(.9)"/>
+  <path d="M-3000 350V322Q-2950 306-2900 322T-2800 322T-2700 322T-2600 322T-2500 322H3800V350Z" style="fill:var(--bank)"/>
+</g>
+
+<rect id="water" x="-3000" y="334" width="8000" height="5000" fill="url(#gw)"/>
+<g class="slide" style="fill:var(--sun)" opacity=".7"><rect x="430" y="342" width="340" height="9" rx="4.5"/><rect x="480" y="360" width="250" height="9" rx="4.5"/><rect x="452" y="379" width="200" height="10" rx="5"/><rect x="668" y="379" width="84" height="10" rx="5"/><rect x="520" y="400" width="180" height="10" rx="5"/></g>
+<g id="waves" class="slide t" style="stroke:var(--wave)" opacity=".55"></g>
+<g id="ducks"></g>
+
+<g transform="translate(0 682) scale(1 -.45)" opacity=".62"><g clip-path="url(#above)"><g class="bob"><use href="#four"/></g><g class="bob b2"><use href="#zero"/></g><g class="bob b3"><use href="#four" x="500"/></g></g></g>
+<g class="slide t" style="stroke:var(--w2)" stroke-width="7"><path d="M235 500H330M356 500H470M500 496H585M640 496H720M735 500H800M850 500H965M250 524H410M470 522H640M690 524H870M900 524H960M300 550H450M560 548H720M790 550H930"/></g>
+
+<g clip-path="url(#above)"><g class="bob"><use href="#four"/></g><g class="bob b2"><use href="#zero"/></g><g class="bob b3"><use href="#four" x="500"/></g></g>
+<g><ellipse class="ring" cx="392" cy="471" rx="66" ry="13"/><ellipse class="ring" cx="600" cy="471" rx="128" ry="17" style="animation-delay:-1.2s"/><ellipse class="ring" cx="892" cy="471" rx="66" ry="13" style="animation-delay:-2.2s"/></g>
+<g class="t" stroke="#e6fff6" stroke-width="7"><path d="M346 470Q392 484 438 470"/><path d="M510 470Q600 490 690 470"/><path d="M846 470Q892 484 938 470"/></g>
+
+<g transform="translate(300 150)"><g class="dragon"><g class="wing"><path class="o" d="M0 0Q-30-44-10-50Q8-44 4 0Z" fill="#d9f7ff" stroke-width="4"/></g><g class="wing"><path class="o" d="M10 0Q14-46 32-42Q40-28 14 0Z" fill="#d9f7ff" stroke-width="4"/></g><path class="o" d="M-52 2Q-20-6 14-4Q30-8 32 4Q28 14 12 10Q-20 10-52 6Z" fill="#2aa6d6" stroke-width="4"/><circle cx="25" cy="1" r="3.5" style="fill:var(--ink)"/></g></g>
+
+<g id="edgeL"></g><g id="edgeR"></g>
+<g id="finds"></g>
+<g id="fx"></g>
+
+<g clip-path="url(#fc)"><g id="fbob" class="bob b2"><g id="fr" transform="translate(600 166)">
+  <g class="leap"><path class="t" d="M-26-20Q-70 10-40 44L-52 74M26-20Q70 10 40 44L52 74" style="stroke:var(--ink)" stroke-width="25"/><path class="t" d="M-26-20Q-70 10-40 44L-52 74M26-20Q70 10 40 44L52 74" style="stroke:var(--leaf2)" stroke-width="15"/></g>
+  <g class="sit"><path class="o" d="M-20-4Q-34-52-64-38Q-84-20-64 4Z" style="fill:var(--leaf2)"/><path class="o" d="M20-4Q34-52 64-38Q84-20 64 4Z" style="fill:var(--leaf2)"/><path class="o" d="M-78 16Q-84 4-68 2L-38-2Q-26 2-32 10L-44 9L-48 18L-58 10L-66 20Z" style="fill:var(--leaf)"/><path class="o" d="M78 16Q84 4 68 2L38-2Q26 2 32 10L44 9L48 18L58 10L66 20Z" style="fill:var(--leaf)"/></g>
+  <ellipse class="o" cy="-36" rx="42" ry="40" style="fill:var(--leaf)"/><ellipse cy="-26" rx="27" ry="27" style="fill:var(--cream)"/>
+  <path class="t" d="M-30-44Q-34-16-20 2M30-44Q34-16 20 2" style="stroke:var(--ink)" stroke-width="19"/><path class="t" d="M-30-44Q-34-16-20 2M30-44Q34-16 20 2" style="stroke:var(--leaf)" stroke-width="10"/>
+  <path class="o" d="M-52-104A22 22 0 0 1-12-112Q0-114 12-112A22 22 0 0 1 52-104Q66-92 60-76Q48-50 0-50Q-48-50-60-76Q-66-92-52-104Z" style="fill:var(--leaf)"/>
+  <circle class="o" cx="-32" cy="-110" r="14" fill="#fff"/><circle class="o" cx="32" cy="-110" r="14" fill="#fff"/>
+  <g id="pup" style="fill:var(--ink)"><circle cx="-32" cy="-110" r="7"/><circle cx="32" cy="-110" r="7"/></g>
+  <g class="lid"><circle class="o" cx="-32" cy="-110" r="14" style="fill:var(--leaf2)"/><circle class="o" cx="32" cy="-110" r="14" style="fill:var(--leaf2)"/></g>
+  <path class="t o" d="M-34-78Q0-58 34-78"/><circle cx="-46" cy="-78" r="7" fill="#ff9d8c"/><circle cx="46" cy="-78" r="7" fill="#ff9d8c"/><path class="t" d="M-5-92V-90M5-92V-90" style="stroke:var(--ink)" stroke-width="4"/>
+</g></g></g>
+<g class="fly" id="flies" pointer-events="none"></g>
+</svg>
+
+<style>
+.say{position:absolute;inset:auto 0 0;padding:0 20px clamp(22px,4.5vh,44px);text-align:center;pointer-events:none}
+h1{margin:0;font:400 clamp(32px,4.6vw,50px)/1.05 "Titan One","Arial Rounded MT Bold",sans-serif;text-wrap:balance}
+.say p{margin:10px auto 16px;max-width:34em;min-height:2.9em;text-wrap:balance}
+.say button,.say a{pointer-events:auto;display:inline-block;min-height:50px;margin:0 5px 6px;padding:11px 26px 9px;border:4px solid var(--ink);border-bottom-width:8px;border-radius:26px;background:var(--butter);color:#0f2f38;font:400 19px/1.3 "Titan One","Arial Rounded MT Bold",sans-serif;text-decoration:none;cursor:pointer}
+.say a{background:#fff4d9}.say [hidden]{display:none}
+.say button:hover,.say a:hover{filter:brightness(1.06)}.say button:active,.say a:active{border-bottom-width:4px;margin-top:4px}
+.say button[aria-disabled=true]{background:#d9c58d;cursor:default}
+.say :focus-visible{outline:4px solid #fff;outline-offset:3px}
+</style>
+<div class="say" id="say">
+  <h1>This page went for a swim</h1>
+  <p id="msg" aria-live="polite">The address you followed doesn't lead anywhere. The frog is willing to dive for it.</p>
+  <button id="dive" type="button">Send the frog</button><a id="home" hidden>Back to dry land</a>
+</div>
+</main>
+
+<script>
+{
+// To use this on your own site, put your home page address here, such as '/'. A "Back to dry land" button then appears.
+const HOME = '';
+
+const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
+const pond = $('pond'), fr = $('fr'), calm = matchMedia('(prefers-reduced-motion:reduce)');
+const HORIZON = 334, SEAT = [600, 166];
+const FINDS = [
+  'He found a boot. Wrong size, and still not your page.',
+  "He found a teapot. That's error 418, and you have error 404.",
+  'He found a message in a bottle. It says "Page moved" and doesn\'t say where.',
+  'He found a carp who has lived here nine years and never heard of that page.'
+];
+const START = $('msg').textContent;
+let view = {x: -80, y: 3, w: 1360, h: 860}, found = 0, busy = false, taps = 0;
+
+if (HOME) { $('home').href = HOME; $('home').hidden = false; }
+
+// Fixed scenery
+const rnd = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(404);
+$('waves').innerHTML = Array.from({length: 70}, () => {
+  const d = rnd() ** 1.3, y = 352 + d * 820, k = .5 + d * 1.2, x = -700 + rnd() * 2600;
+  return `<path data-x="${x}" data-y="${y}" d="M${x} ${y}q${16 * k} ${-9 * k} ${32 * k} 0t${32 * k} 0" stroke-width="${3 + d * 3}"/>`;
+}).join('');
+$('flies').innerHTML = Array.from({length: 26}, () =>
+  `<circle cx="${-100 + rnd() * 1400}" cy="${150 + rnd() * 420}" r="${3 + rnd() * 3}" style="animation-delay:${-rnd() * 6}s;animation-duration:${2 + rnd() * 3}s"/>`).join('');
+$('ducks').innerHTML = [[0, .86], [-92, .44], [-146, .4], [-198, .42]].map(([x, s]) =>
+  `<g transform="translate(${x} 424) scale(${s})"><ellipse cx="0" cy="8" rx="74" ry="9" style="fill:var(--wave)" opacity=".8"/><use href="#duck"/></g>`).join('');
+const edge = `<g class="sway"><use href="#blade" transform="translate(8 0) scale(1.15)"/><use href="#tail" transform="translate(44 4)"/><use href="#blade" transform="translate(66 6) scale(-.8 .8)"/></g>
+  <g class="sway" style="animation-delay:-2s"><use href="#tail" transform="translate(98 14) scale(.78)"/><use href="#blade" transform="translate(112 16) scale(.66)"/></g>
+  <ellipse cx="62" cy="14" rx="92" ry="12" class="t" style="stroke:var(--wave)" stroke-width="5"/>
+  <g class="bob b3"><use href="#pad" transform="translate(112 86)"/><use href="#lotus" transform="translate(96 82) scale(.8)"/></g>
+  <g class="bob"><use href="#pad" transform="translate(28 176) scale(1.25)"/></g>`;
+$('edgeL').innerHTML = $('edgeR').innerHTML = edge;
+
+// Fit the scene to any window: the floats always fit across, the shoreline sits 38% down.
+const fit = () => {
+  const r = pond.getBoundingClientRect(); if (!r.width) return;
+  const w = Math.max(790, 860 * r.width / r.height), h = w * r.height / r.width;
+  view = {w, h, x: 602 - w / 2, y: 330 - h * .38};
+  pond.setAttribute('viewBox', `${view.x} ${view.y} ${w} ${h}`);
+  const s = w > 1100 ? 1.2 : .72, y = w > 1100 ? 590 : 548;
+  $('edgeL').setAttribute('transform', `translate(${view.x - 8} ${y}) scale(${s})`);
+  $('edgeR').setAttribute('transform', `translate(${view.x + w + 8} ${y}) scale(${-s} ${s})`);
+  [...$('finds').children].forEach((g, i) => g.setAttribute('transform', `translate(${spot(i)})`));
+  const top = view.y + $('say').offsetTop * h / r.height - 24;   // no waves behind the words
+  for (const p of $('waves').children) p.style.display = p.dataset.y > top && Math.abs(p.dataset.x - 570) < 430 ? 'none' : '';
+};
+// Where the frog's finds float: clear of the digits above and the words below.
+const spot = i => {
+  const top = view.y + ($('say').offsetTop) * view.h / pond.clientHeight - 18, wide = view.w > 1100;
+  const y = Math.max(520, Math.min(572, top)), low = Math.max(0, Math.min(84, top - y));
+  return [602 + (wide ? [-330, 330, -190, 190] : [-270, 270, -140, 140])[i], y + (i > 1 ? low : 0)];
+};
+const fitter = new ResizeObserver(fit); fitter.observe(pond); fit();
+
+// Water
+const make = (tag, attrs, life) => {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  $('fx').append(e); setTimeout(() => e.remove(), life); return e;
+};
+const ripple = (x, y, n = 3) => {
+  if (calm.matches) return;
+  const k = .4 + (y - HORIZON) / 300;
+  for (let i = 0; i < n; i++) make('ellipse', {class: 'drip', cx: x, cy: y, rx: 90 * k, ry: 24 * k, style: `animation-delay:${i * .22}s`}, 2400);
+};
+const splash = (x, y) => {
+  ripple(x, y, 4); if (calm.matches) return;
+  for (let i = 0; i < 9; i++) make('circle', {class: 'drop', cx: x, cy: y, r: 5 + i % 3 * 3, style: `--x:${(i - 4) * 19}px;--y:${-50 - (4 - Math.abs(i - 4)) * 20}px`}, 800);
+};
+
+// One hop along a curve: from, to, height, seconds, turn from, turn to
+const hop = (el, a, b, h, sec, r0 = 0, r1 = 0, cy = -55) => new Promise(done => {
+  const t0 = performance.now();
+  const step = now => {
+    const t = Math.min(1, Math.max(0, (now - t0) / 1000 / sec));
+    el.setAttribute('transform', `translate(${a[0] + (b[0] - a[0]) * t} ${a[1] + (b[1] - a[1]) * t - 4 * h * t * (1 - t)}) rotate(${r0 + (r1 - r0) * t} 0 ${cy})`);
+    t < 1 ? requestAnimationFrame(step) : done();
+  };
+  requestAnimationFrame(step);
+});
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const clip = y => $('fcr').setAttribute('height', y + 3000);
+
+const addFind = i => {
+  const g = document.createElementNS(NS, 'g');
+  g.setAttribute('transform', `translate(${spot(i)})`);
+  g.innerHTML = `<g clip-path="url(#up)"><g class="rise"><g class="bob b${i % 3 + 1}"><use href="#i${i}"/></g></g></g><path class="t" d="M-52-1Q0 13 52-1" stroke="#e6fff6" stroke-width="6"/>`;
+  $('finds').append(g);
+};
+
+const dive = async () => {
+  if (busy) return;
+  if (found === FINDS.length) {
+    [...$('finds').children].forEach((g, i) => splash(...spot(i)));
+    $('finds').replaceChildren(); found = 0;
+    $('msg').textContent = START; $('dive').textContent = 'Send the frog'; return;
+  }
+  const i = found, [x, y] = spot(i), side = x < 602 ? 1 : -1;
+  busy = true; $('dive').setAttribute('aria-disabled', 'true');
+  if (calm.matches) addFind(i);
+  else {
+    $('msg').textContent = "He's looking. Give him a second.";
+    const inX = 602 - side * 60, upX = x + side * 88;
+    $('fbob').classList.remove('bob'); fr.classList.add('up');
+    setTimeout(() => splash(inX, y), 800);
+    setTimeout(() => clip(y), 560);
+    await hop(fr, SEAT, [inX, y + 150], 260, 1, 0, -side * 170);
+    fr.classList.remove('up');
+    for (let b = 1; b < 5; b++) { await wait(230); ripple(inX + (upX - inX) * b / 4, y, 1); }
+    splash(upX, y); addFind(i);
+    await hop(fr, [upX, y + 150], [upX, y + 46], 0, .3);
+    $('msg').textContent = FINDS[i];
+    await wait(1100);
+    fr.classList.add('up'); splash(upX, y);
+    await hop(fr, [upX, y + 46], SEAT, 110, .75);
+    fr.classList.remove('up'); clip(6000); $('fbob').classList.add('bob');
+  }
+  $('msg').textContent = FINDS[i]; found++; busy = false;
+  $('dive').removeAttribute('aria-disabled');
+  $('dive').textContent = found === FINDS.length ? 'Throw it all back' : 'Send him again';
+};
+$('dive').addEventListener('click', dive);
+
+// Tap the water for ripples; every third tap a fish jumps.
+const at = e => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(pond.getScreenCTM().inverse()); return [p.x, p.y]; };
+pond.addEventListener('pointerdown', e => {
+  if (fr.contains(e.target)) return dive();
+  const [x, y] = at(e); if (y < HORIZON + 6) return;
+  ripple(x, y);
+  if (++taps % 3 === 0 && !calm.matches) {
+    const k = .5 + (y - HORIZON) / 500, g = make('g', {}, 950);
+    g.innerHTML = `<g transform="scale(${k})"><path class="o" d="M-34 0L-62-20V20Z" fill="#ffc46b"/><path class="o" d="M-42 0Q0-38 46 0Q0 34-42 0Z" fill="#ff9a3d"/><circle cx="24" cy="-5" r="4.5" style="fill:var(--ink)"/></g>`;
+    splash(x - 70 * k, y);
+    hop(g, [x - 70 * k, y], [x + 70 * k, y], 120 * k, .85, -65, 65, 0).then(() => { g.remove(); splash(x + 70 * k, y); });
+  }
+});
+
+// The frog watches the pointer
+addEventListener('pointermove', e => {
+  const [x, y] = at(e), a = Math.atan2(y - 56, x - 600);
+  $('pup').setAttribute('transform', `translate(${Math.cos(a) * 5} ${Math.sin(a) * 5})`);
+});
+
+// Ducks cross behind the floats; they start inside the zero
+let duckX = 604, last = 0;
+const swim = now => {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (!calm.matches) duckX += 26 * dt;
+  if (duckX > view.x + view.w + 320) duckX = view.x - 120;
+  $('ducks').setAttribute('transform', `translate(${duckX} ${Math.sin(now / 700) * 2})`);
+  if (!calm.matches) requestAnimationFrame(swim);
+};
+requestAnimationFrame(swim);
+}
+</script>
+</body>
+</html>
