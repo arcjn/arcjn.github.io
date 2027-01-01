@@ -19,6 +19,7 @@ No build step and no outside requests. The only library is [three.js](https://th
 | `index.html`, `404.html` | The page. Both are the same file |
 | `assets/page.js`, `page.css` | The words, the buttons and the day/night switch |
 | `assets/main.js` | The scene: lights, materials, water, animals, camera effects |
+| `assets/frog.js` | The frog's skeleton and how he jumps, swims and lands |
 | `assets/tex` | Pebbles, and the trees and sky the water mirrors |
 | `assets/models` | Frog, rocks, duck, turtle, log, dragonfly, koi and lotus |
 | `assets/day.jpg`, `night.jpg` | Shown while loading, and where 3D isn't available |
@@ -41,7 +42,8 @@ The main numbers sit together in `SPEC` at the top of `assets/main.js`.
 | Tone mapping | AgX, with its own exposure for day and night |
 | Koi | six, 10 to 40 cm deep. They flick, glide and pause, each on its own timing, and one surfaces now and then |
 | Rings | fade within a metre |
-| Frog | skin roughness 0.25, pulsing throat, watches a drop swell and fall from a blade of grass |
+| Frog | 17 bones. His feet stay planted while he turns, crouches and pushes off; the flight is free fall at 9.81 m/s², and under water only his kicks move him. Skin roughness from 0.25, wetter after a swim |
+| Splash | drops on plain ballistic paths, bubbles that rise, froth and rings that fade |
 | Duck | matte feathers, 40 degree wake |
 | Turtle | dry shell, wet edge near the waterline |
 | Dragonfly and flies | the dragonfly hovers, darts and stops. 26 flies, brightest with the sun behind them. Fireflies only at night |

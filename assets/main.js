@@ -1,5 +1,6 @@
 // A clear pond with a 404 floating in it, by day and by night. Everything here runs in the browser.
 import * as T from './three.module.min.js';
+import { makeFrog } from './frog.js?v=5';
 
 // ---------------------------------------------------------------------------
 // The numbers this scene is built to. Change them here and the scene follows.
@@ -154,7 +155,7 @@ export async function start(canvas, hooks = {}) {
 
   const [pc, pn, around, idx, buf] = await Promise.all([
     tex('pebbles_color.webp', 1), tex('pebbles_normal.webp'), tex('around.webp', 1),
-    fetch(HERE + 'models/life.json?v=4').then(r => r.json()), fetch(HERE + 'models/life.bin?v=4').then(r => r.arrayBuffer())]);
+    fetch(HERE + 'models/life.json?v=5').then(r => r.json()), fetch(HERE + 'models/life.bin?v=5').then(r => r.arrayBuffer())]);
   const model = (k, lin) => unpack(idx, buf, k, lin);
 
   const scene = new T.Scene(), glass = new T.Scene();           // solid things / see-through things
@@ -192,9 +193,9 @@ export async function start(canvas, hooks = {}) {
 
   // ---- rocks: dry on top, wet where the water reaches them
   const rockMat = (moss, o = {}) => std({ vertexColors: true, roughness: SPEC.roughDry }, { wet: .035, env: .45, keepColor: true, vhead: 'attribute float aX; varying float vMoss;\n', vert: 'vMoss = aX;', fhead: 'varying float vMoss;',
-    color: `float f1 = fb(vW * 3.3), f2 = fb(vW * 13.), ly = .5 + .5 * sin(vW.y * 46. + f1 * 11.); vec3 rc = mix(vec3(.050, .030, .016), vec3(.27, .165, .075), clamp(f1 * 1.7 - .30, 0., 1.)); rc = mix(rc, vec3(.21, .165, .12), ly * .25); rc *= .45 + 1.05 * f2;
+    color: `float f1 = fb(vW * 3.3), f2 = fb(vW * 13.), ly = .5 + .5 * sin(vW.y * 46. + f1 * 11.); vec3 rc = mix(vec3(.050, .030, .016), vec3(.27, .165, .075), clamp(f1 * 1.7 - .30, 0., 1.)); rc = mix(rc, vec3(.21, .165, .12), ly * .25); rc *= .45 + 1.05 * f2;${moss === 1 ? ' { float gn = n3(vW * 70.), cr = abs(fb(vW * vec3(6., 9., 8.) + 4.) - .5), lc = smoothstep(.60, .68, n3(vW * 21. + 9.) * .7 + n3(vW * 55.) * .3); rc = mix(rc, vec3(.215, .190, .160) * (.35 + 1.15 * f2), .62) * (.78 + .44 * gn); rc *= mix(.58, 1., smoothstep(.0, .022, cr)); rc = mix(rc, vec3(.33, .34, .24) * (.7 + .5 * gn), lc * .55 * smoothstep(.04, .12, vW.y)); }' : ''}
       float under = smoothstep(.01, -.06, vW.y); rc = mix(rc, vec3(.20, .130, .040) * (.3 + 1.2 * f2), under * smoothstep(.40, .75, vColor.g * .6 + f2 * .5) * .65);
-      float ms = ${moss.toFixed(2)} * vMoss * smoothstep(.44, .58, f1 * .62 + f2 * .5 + .10 * smoothstep(.10, -.25, vL.z)) * smoothstep(.02, .07, vW.y); vec3 mc = mix(vec3(.060, .095, .012), vec3(.23, .24, .030), f2 * 1.3 - .15); diffuseColor.rgb = mix(rc, mc, ms);`,
+      float ms = ${moss.toFixed(2)} * vMoss * smoothstep(.44, .58, f1 * .62 + f2 * .5 + .10 * smoothstep(.10, -.25, vL.z)${moss === 1 ? ' - .55 * smoothstep(.44, .20, length((vL.xz - vec2(-.42, .07)) * vec2(.95, 1.15)))' : ''}) * smoothstep(.02, .07, vW.y); vec3 mc = mix(vec3(.060, .095, .012), vec3(.23, .24, .030), f2 * 1.3 - .15); diffuseColor.rgb = mix(rc, mc, ms);`,
     normal: 'normal = bump(normal, -vViewPosition, (fb(vW * 15.) + .35 * fb(vW * 44.) * vMoss) * .020);' });
   const ROCKS = [[0, -1.62, -.20, 2.20, .44], [1, -2.20, -.10, 1.90, .50], [2, -1.02, -.36, 2.55, .32], [1, -.92, -.40, 1.72, .30], [0, -.62, -.44, 1.20, .30], [2, -1.48, -.42, 1.25, .28], [2, .02, -.52, 2.30, .11], [0, .44, -.54, 1.66, .13], [1, .52, -.50, 2.46, .17], [0, -.30, -.54, 1.98, .12], [1, .98, -.46, 1.20, .25], [2, 1.85, -.36, .95, .34], [2, .20, -.55, 1.15, .12], [0, -.12, -.55, 2.62, .14],
     [0, -3.70, -.12, -2.9, .62], [1, -4.60, -.02, -3.5, .85], [2, -2.95, -.34, -2.3, .42], [1, 4.3, -.10, -2.6, .72], [0, 3.55, -.32, -1.9, .42], [2, -5.4, .0, -1.6, .8], [2, 5.3, .02, -1.0, .8]];
@@ -237,7 +238,7 @@ export async function start(canvas, hooks = {}) {
   // ---- the frog's corner: moss, grass, small flowers, and one long blade with a drop on its tip
   const SP = idx.spots, onRock = fn => { const q = SP[R() * SP.length | 0]; return fn(q); };
   const lit2 = (o = {}) => std({ side: T.DoubleSide, roughness: .5 }, { env: .35, sway: WIND(o.wind ?? '.010'), out: `dirL += diffuseColor.rgb * uKeyCol * ${(o.thru ?? .16).toFixed(2)} * uDay;` });
-  scatter(blade(.0042, 1, .35, 3), lit2({ wind: '.02' }), small ? 1100 : 2600, () => onRock(q => { const back = q[2] < -.02 || q[0] > .22 || q[0] < -.52, h = back ? rr(.022, .070) : rr(.010, .024); return { p: [q[0], q[1] - .004, q[2]], r: [rr(-.5, .5), rr(0, 6.3), rr(-.5, .5)], s: [1, h, h], c: [rr(.10, .24), rr(.17, .30), rr(.015, .04)] }; }), { to: perch });
+  scatter(blade(.0042, 1, .35, 3), lit2({ wind: '.02' }), small ? 1100 : 2600, () => onRock(q => { const bare = Math.hypot((q[0] + .42) * .95, (q[2] - .07) * 1.15) < .30, back = q[2] < -.02 || q[0] > .22 || q[0] < -.52, h = bare ? .001 : back ? rr(.022, .070) : rr(.010, .024); return { p: [q[0], q[1] - .004, q[2]], r: [rr(-.5, .5), rr(0, 6.3), rr(-.5, .5)], s: [1, h, h], c: [rr(.10, .24), rr(.17, .30), rr(.015, .04)] }; }), { to: perch });
   scatter(leafG, lit2({ wind: '.01' }), small ? 120 : 260, () => onRock(q => { const out_ = q[2] < -.12 || q[0] > .40; return { p: [q[0] + rr(-.02, .02), q[1] + (out_ ? rr(.01, .10) : -.02), q[2]], r: [rr(-1.1, -.2), rr(0, 6.3), rr(-.4, .4)], s: out_ ? rr(.025, .060) : .008, c: [rr(.12, .26), rr(.20, .33), rr(.02, .05)] }; }), { to: perch });
   const star = (() => { const P = [], I = []; for (let k = 0; k < 7; k++) { const a = k / 7 * 2 * Math.PI, b = P.length / 3; for (const [r, d, y] of [[.05, 0, .0], [.55, -.26, .34], [1, 0, .46], [.55, .26, .34]]) P.push(Math.cos(a + d) * r, y, Math.sin(a + d) * r); I.push(b, b + 2, b + 1, b, b + 3, b + 2); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); return g; })();
   { const F = Array.from({ length: 15 }, (_, i) => { const back = i < 10; return [back ? rr(-.25, .75) : rr(-.78, .1), back ? rr(-.52, -.26) : rr(-.42, -.30), back ? rr(.24, .46) : rr(.21, .28), rr(.026, .044), i % 3]; });
@@ -263,15 +264,22 @@ export async function start(canvas, hooks = {}) {
     [-.70, -2.9, .26], [-1.30, -3.5, .31], [.34, -3.4, .24], [1.55, -3.0, .28], [2.2, -3.7, .34], [-2.45, -3.2, .34], [.9, -4.2, .31], [-.3, -4.9, .32], [3.2, -4.5, .38], [-3.7, -4.7, .42], [1.9, -5.8, .38], [-1.7, -6.0, .40], [.2, -6.9, .4], [-3.3, -7.2, .45], [3.4, -7.4, .45]];
   const pads = PADS.map(([x, z, r], i) => { const m = add(padGeo(r, 50 + i), padMat, { at: [x, 0, z], rot: [0, i * 2.1, 0] }); m.scale.y = .5; m.position.y = .011; m.userData = { x, z, i }; return m; });
 
-  // ---- frog, looking up at the drop
-  const frog = new T.Group(), FS = .305, throat = { value: 0 }, blink = { value: 0 };
-  add(model('frog'), std({ vertexColors: true, roughness: SPEC.frogRoughness }, { env: .62, noSpec: 'min(1., 1.3 / max(reflectedLight.directSpecular.r, 1e-4))', uniforms: { uThroat: throat }, vhead: 'attribute float aX; uniform float uThroat; varying float vTh;\n', vert: 'vTh = aX; transformed += normal * aX * uThroat * .075;', fhead: 'varying float vTh;',
-    color: 'diffuseColor.rgb *= mix(vec3(1.), vec3(.70, 1.02, .78), smoothstep(.02, .14, diffuseColor.b - diffuseColor.r)); diffuseColor.rgb *= .80 + .40 * smoothstep(.35, .65, n3(vL * 9.)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.74, .67, .48), vTh * .35);', normal: 'normal = normalize(normal + (vec3(n3(vL * 60.), n3(vL * 60. + 9.), n3(vL * 60. + 21.)) - .5) * .15);' }), { to: frog });
-  const eyeMat = (dir, kind) => std({ roughness: .04 }, { env: 1.6, uniforms: { uBlink: blink }, fhead: 'uniform float uBlink;', color: kind === 'frog'
-    ? `vec3 e = normalize(vL), f = normalize(vec3(${dir})); float ir = acos(clamp(dot(e, f), -1., 1.)); vec3 ec = mix(vec3(.055, .014, .006), vec3(.30, .105, .030), smoothstep(-.5, .8, -e.y) * .8 + .2 * n3(e * 14.)); ec = mix(ec, vec3(.006, .003, .002), 1. - smoothstep(.40, .56, ir)); ec = mix(ec, vec3(.020, .010, .006), smoothstep(1.02, 1.22, ir)); ec = mix(ec, vec3(.030, .20, .21), smoothstep(.0, .06, e.y - 1.05 + 2.1 * uBlink)); diffuseColor.rgb = ec;`
-    : 'diffuseColor.rgb = vec3(.004);', out: kind === 'frog' ? 'dirL += vec3(.95, .97, 1.) * smoothstep(.962, .975, dot(normalize(vL), normalize(vec3(-.30, .58, .74)))) * (.22 + .5 * uDay) * (1. - uBlink);' : '' });
-  for (const s of [-1, 1]) add(new T.SphereGeometry(1, 28, 20), eyeMat(`${(.80 * s).toFixed(2)}, .16, .58`, 'frog'), { to: frog, at: [.262 * s, .920, .410], scale: .128, cast: false });
-  frog.scale.setScalar(FS); scene.add(frog);
+  // ---- frog: a pond frog's skin, painted from three masks (back, pale lines, dark marks) and fine noise. Movement lives in frog.js
+  const throat = { value: 0 }, lid = { value: 0 }, wetSkin = { value: 0 };
+  const skinPaint = `float gr = n3(vL * 46.), g1 = n3(vL * 5.3 + 3.), g2 = n3(vL * 16.), g3 = n3(vL * 9.5 + 11.); float bk = vColor.r, headness = smoothstep(.02, .34, vL.z) * (1. - smoothstep(.20, .26, abs(vL.x)));
+      vec3 leaf = mix(vec3(.050, .125, .026), vec3(.135, .235, .040), g1), bronze = mix(vec3(.085, .095, .022), vec3(.190, .190, .045), g2); float limb = smoothstep(.27, .40, abs(vL.x)) + smoothstep(-.60, -.75, vL.z); vec3 fc = mix(leaf, bronze, smoothstep(.50, .80, g1 * .45 + g2 * .30 + .25 * (1. - headness)) * .70);
+      float bl = smoothstep(.57, .62, g3 * .74 + g2 * .30 - .10 * headness), halo = smoothstep(.50, .57, g3 * .74 + g2 * .30 - .10 * headness) - bl; fc = mix(fc, fc * 1.35 + vec3(.02, .02, .0), halo * .6); fc = mix(fc, vec3(.030, .040, .012), bl * .80 * (1. - .75 * min(limb, 1.)));
+      fc = mix(fc, vec3(.46, .44, .14), vColor.g * .78); vec3 pale = mix(vec3(.74, .60, .33), vec3(.84, .72, .42), g1); pale = mix(pale, vec3(.20, .185, .10), smoothstep(.50, .66, g3 * .6 + g2 * .45) * smoothstep(.02, .5, bk) * .9); pale = mix(pale, vec3(.55, .30, .17), smoothstep(-.55, -1.1, vL.z) * .35);
+      fc = mix(pale, fc, smoothstep(.14, .74, bk + (g2 - .5) * .16)); fc = mix(fc, mix(vec3(.020, .019, .008), vec3(.045, .060, .018), min(limb, 1.)), vColor.b * mix(.92, .72, min(limb, 1.))); fc *= .84 + .32 * gr; fc = mix(fc, vec3(.66, .60, .36), vTh * .30); fc *= 1. - .22 * uWet; diffuseColor.rgb = fc;`;
+  const frogSkin = std({ vertexColors: true, roughness: SPEC.frogRoughness }, { env: .55, keepColor: true, uniforms: { uThroat: throat, uWet: wetSkin }, vhead: 'attribute float aX; uniform float uThroat; varying float vTh;\n', vert: 'vTh = aX; transformed += normal * aX * uThroat * .055;', fhead: 'varying float vTh; uniform float uWet;', color: skinPaint,
+    rough: 'roughnessFactor = mix(.25 + .34 * smoothstep(.35, .75, n3(vL * 21.)), .13, uWet);', noSpec: 'min(1., (.55 + .9 * uWet) / max(reflectedLight.directSpecular.r, 1e-4))',
+    normal: 'normal = bump(normal, -vViewPosition, (n3(vL * 46.) * .55 + smoothstep(.62, .86, n3(vL * 27. + 5.)) * .9 * vColor.r) * .0030 * (1. - .4 * uWet));', out: 'dirL += diffuseColor.rgb * uKeyCol * .022 * uDay;' });
+  const frogEye = s => std({ roughness: .05 }, { env: 1.5, uniforms: { uLid: lid }, fhead: 'uniform float uLid;', color: `vec3 e = normalize(vL), f = normalize(vec3(${(.66 * s).toFixed(2)}, .30, .66)), ux = normalize(cross(vec3(0., 1., 0.), f)), uy = cross(f, ux); float a = dot(e, ux), b = dot(e, uy), rad = length(vec2(a, b)) + step(dot(e, f), 0.) * 2., pup = length(vec2(a / .47, b / .32));
+      float ray = n3(vec3(atan(b, a) * 7., rad * 5., 3.)), net = n3(e * 15.); vec3 ec = mix(vec3(.66, .42, .060), vec3(.30, .135, .020), smoothstep(.35, .80, rad) * .7 + .30 * (ray - .5)); ec = mix(ec, vec3(.090, .040, .008), smoothstep(.58, .74, net) * .55); ec = mix(ec, vec3(.78, .56, .13), smoothstep(.16, .05, abs(pup - 1.10)) * .75); ec = mix(ec, vec3(.003), 1. - smoothstep(.93, 1.03, pup)); ec = mix(ec, vec3(.012, .010, .004), smoothstep(.78, .85, rad)); ec = mix(ec, vec3(.075, .135, .028) * (.7 + .6 * net), smoothstep(.90, .97, rad));
+      float low = smoothstep(.0, .05, 2.2 * uLid - 1.15 - e.y); ec = mix(ec, vec3(.19, .20, .060) * (.8 + .4 * net), low); diffuseColor.rgb = ec;`, rough: 'roughnessFactor = mix(.05, .35, smoothstep(.0, .05, 2.2 * uLid - 1.15 - normalize(vL).y));',
+    out: `dirL += vec3(.95, .97, 1.) * smoothstep(.955, .972, dot(normalize(vL), normalize(vec3(${(.45 * s - .20).toFixed(2)}, .62, .62)))) * (.16 + .45 * uDay) * (1. - uLid);` });
+  const FK = .44, slabTop = idx.top; let rig = null;
+  const eyeMat = () => std({ roughness: .04 }, { env: 1.6, color: 'diffuseColor.rgb = vec3(.004);' });
 
   // ---- one pink lotus, a few yellow lilies; they close at night, as real ones do
   const stalk = std({ color: C3(.07, .10, .03), roughness: .7 }, { env: .3 });
@@ -338,6 +346,18 @@ export async function start(canvas, hooks = {}) {
        c = c * (1.05 - .50 * smoothstep(.55, 1., rr)) + (uFillCol * .10 + uKeyCol * .012) * pow(1. - nz, 2.5) * 2.2; float hi = smoothstep(.17, .07, length(n - vec2(-.42, .42))), lo = smoothstep(.16, .0, abs(length(n - vec2(-.05, .08)) - .66)) * smoothstep(.1, .9, n.x - n.y);
        c += (uKeyCol * .14 + uFillCol * .2) * hi * 2.2 + uKeyCol * .050 * lo; gl_FragColor = vec4(min(c, vec3(2.2 * uWhite)), a); }`, dropU)); drop.frustumCulled = false; glass.add(drop);
 
+  // ---- splash: drops (size above zero) and rising bubbles (below zero) share one pool; the crown is a thin sheet of water that lives a quarter of a second
+  const DROPS = small ? 180 : 320, sprayG = new T.BufferGeometry(), sprayA = new T.BufferAttribute(new Float32Array(DROPS * 4).fill(-99), 4), sprayB = new T.BufferAttribute(new Float32Array(DROPS * 4), 4), crown = { value: new T.Vector4(0, 0, -99, 0) }; sprayG.setAttribute('position', new T.BufferAttribute(new Float32Array(DROPS * 3), 3)); sprayG.setAttribute('a', sprayA); sprayG.setAttribute('b', sprayB);
+  const spray = new T.Points(sprayG, overlay(`attribute vec4 a, b; uniform float uT, uPx; varying float vZ, vK, vBub; void main(){ float t = uT - a.w, s = abs(b.w); vBub = step(b.w, 0.); vec3 p = a.xyz + b.xyz * t; float live = step(0., t);
+      if (vBub > .5) { float q = 1. - exp(-t * 2.2); p = a.xyz + vec3(b.x, 0., b.z) * q * 1.4 + vec3(sin(t * 9. + a.x * 90.) * .008, b.y * t, cos(t * 8. + a.z * 70.) * .008); live *= step(p.y, -.004) * step(t, 3.); p.y *= ${SPEC.apparentDepth.toFixed(2)}; vK = smoothstep(0., .05, t); } else { p.y -= 4.905 * t * t; live *= step(0., p.y) * step(t, 1.6); vK = 1.; }
+      vec4 m = viewMatrix * vec4(p, 1.); vZ = -m.z; gl_Position = live > .5 ? projectionMatrix * m : vec4(2., 2., 2., 1.); gl_PointSize = clamp(s * uPx / vZ * 2. * (1. + .3 * (1. - vBub)), 1.6, 40.); }`,
+    SEEN + SUN + `uniform vec3 uFillCol; uniform float uWhite; varying float vK, vBub; void main(){ if (uMirror > .5 || hidden()) discard; vec2 q = gl_PointCoord * 2. - 1.; q.y = -q.y; float d = length(q); if (d > 1.) discard; vec2 uv = gl_FragCoord.xy / uRes; vec3 behind = texture2D(uScene, clamp(uv - q * .022, vec2(.002), vec2(.998))).rgb; float rim = smoothstep(.45, 1., d), hi = smoothstep(.42, .12, length(q - vec2(-.34, .40)));
+      vec3 w = uKeyCol * mix(.05, .085, uDay) + uFillCol * .35; vec3 c = vBub > .5 ? behind * .8 + w * (rim * .8 + hi * 1.2) : behind * (1.0 - .70 * rim) + w * (.42 + hi * 3.2 + .60 * smoothstep(.1, .9, -q.y) * rim); float A = vBub > .5 ? (.18 + .55 * rim + hi * .6) * vK : .92; gl_FragColor = vec4(min(c, vec3(1.6 * uWhite)), A * smoothstep(1., .82, d)); }`, {})); spray.frustumCulled = false; glass.add(spray);
+  const crownG = new T.CylinderGeometry(1, 1, 1, 168, 5, true); const crownM = new T.Mesh(crownG, overlay(`uniform vec4 uCrown; uniform float uT; varying float vZ, vA, vV; varying vec3 vN2, vP; float h1(float n){ return fract(sin(n * 91.7) * 4375.5); } float n1(float x){ float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(h1(mod(i, 34.)), h1(mod(i + 1., 34.)), f); }
+      void main(){ float t = uT - uCrown.z, v = position.y + .5, th = atan(position.z, position.x), nn = n1((th / 6.2831853 + .5) * 34.); nn = .30 * nn + .95 * nn * nn * nn * (.6 + .8 * n1((th / 6.2831853 + .5) * 5.)); float H = max(0., (1.25 * t - 4.905 * t * t)) * sqrt(uCrown.w) * (.25 + 1.05 * nn), r = (.060 + .62 * t) * (.6 + .4 * uCrown.w); float rr = r * (1. + (.30 + .9 * nn) * v * v); vec3 p = vec3(uCrown.x + cos(th) * rr, H * v, uCrown.y + sin(th) * rr); vP = p; vN2 = normalize(vec3(cos(th), .35, sin(th))); vV = v; vA = smoothstep(.21, .06, t) * step(0., t) * step(t, .21) * smoothstep(0., .03, t);
+      vec4 m = viewMatrix * vec4(p, 1.); vZ = -m.z; gl_Position = vA > 0. ? projectionMatrix * m : vec4(2., 2., 2., 1.); }`,
+    SEEN + SUN + `uniform vec3 uFillCol; uniform float uWhite; varying float vA, vV; varying vec3 vN2, vP; void main(){ if (uMirror > .5 || hidden()) discard; vec3 N = normalize(vN2), V = normalize(cameraPosition - vP); float fr = pow(1. - abs(dot(N, V)), 2.), st = .5 + .5 * sin(atan(N.z, N.x) * 31. + vV * 5.); vec3 behind = texture2D(uScene, clamp(gl_FragCoord.xy / uRes + N.xz * .012, vec2(.002), vec2(.998))).rgb; vec3 w = uKeyCol * mix(.030, .060, uDay) * keySeen(vP) + uFillCol * .22; vec3 c = behind * .9 + w * (.35 + .9 * fr + .7 * smoothstep(.75, 1., vV) + .25 * st); gl_FragColor = vec4(min(c, vec3(1.3 * uWhite)), vA * (.05 + .22 * fr + .30 * smoothstep(.45, 1., vV) + .10 * st) * smoothstep(1., .97, vV)); }`, { uCrown: crown })); crownM.frustumCulled = false; glass.add(crownM);
+
   // tiny flies, bright only when a sunbeam comes from behind them. They never give off light.
   const pts = (n, fn) => { const g = new T.BufferGeometry(), a = new Float32Array(n * 4), q = rng(n * 13); for (let i = 0; i < n; i++) a.set(fn(q), i * 4); g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('s', new T.BufferAttribute(a, 4)); return g; };
   const swarm = { value: V3(0, 0, 0) };
@@ -361,11 +381,13 @@ export async function start(canvas, hooks = {}) {
   const RINGS = 14, rings = Array.from({ length: RINGS }, () => new T.Vector4(0, 0, -99, 0)); let ringI = 0;
   const ring = (x, z, a) => { rings[ringI].set(x, z, now, a); ringI = (ringI + 1) % RINGS; };
   const srcs = Array.from({ length: 4 }, () => new T.Vector4(0, 0, 0, 1));
-  const W = { ...U, ...G, uRing: { value: rings }, uSrc: { value: srcs }, uDuck: { value: new T.Vector4(0, 0, 1, 0) }, uDuckV: { value: 0 }, uDeep: { value: C3(0, 0, 0) }, uProj: { value: new T.Vector2(1, 1) }, uCalm: { value: 1 }, uFly: { value: V3(0, 9, 0) }, uFlyD: { value: new T.Vector3(0, 0, 0) } };
+  const foam = new T.Vector4(0, 0, -99, 0), foam2 = new T.Vector4(0, 0, -99, 0);
+  const W = { ...U, ...G, uRing: { value: rings }, uSrc: { value: srcs }, uDuck: { value: new T.Vector4(0, 0, 1, 0) }, uDuckV: { value: 0 }, uDeep: { value: C3(0, 0, 0) }, uFoam: { value: foam }, uFoam2: { value: foam2 }, uProj: { value: new T.Vector2(1, 1) }, uCalm: { value: 1 }, uFly: { value: V3(0, 9, 0) }, uFlyD: { value: new T.Vector3(0, 0, 0) } };
   const water = new T.Mesh(new T.PlaneGeometry(160, 130).rotateX(-Math.PI / 2).translate(0, 0, -59), new T.ShaderMaterial({ uniforms: W, depthTest: false, depthWrite: false,
     vertexShader: 'varying vec3 vP; varying float vZ; void main(){ vP = (modelMatrix * vec4(position, 1.)).xyz; vec4 m = viewMatrix * vec4(vP, 1.); vZ = -m.z; gl_Position = projectionMatrix * m; }',
     fragmentShader: SUN + `
-      uniform sampler2D uScene, uRefl; uniform mat4 uReflMat; uniform vec2 uRes, uProj; uniform float uT, uDuckV, uCalm; uniform vec4 uRing[${RINGS}], uSrc[4], uDuck; uniform vec3 uDeep, uSkyTop, uSkyHor, uFly, uFlyD, uFillCol; varying vec3 vP; varying float vZ;
+      uniform sampler2D uScene, uRefl; uniform mat4 uReflMat; uniform vec2 uRes, uProj; uniform float uT, uDuckV, uCalm; uniform vec4 uRing[${RINGS}], uSrc[4], uDuck, uFoam, uFoam2; float hf(vec2 p){ p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+      float froth(vec2 p, vec4 f){ float t = uT - f.z; if (t < 0. || t > 1.9) return 0.; vec2 d = p - f.xy; float R = (.07 + .26 * (1. - exp(-t * 3.))) * sqrt(f.w), l = length(d) / R; if (l > 1.3) return 0.; float s = 0.; for (int k = 0; k < 2; k++) { vec2 q = p * (k == 0 ? 62. : 118.) + float(k) * 17.; vec2 c = floor(q), o = fract(q) - .5; float h = hf(c); vec2 j = (vec2(hf(c + 3.7), hf(c + 8.1)) - .5) * .5; float rad = .18 + .26 * hf(c + 5.3), e = length(o - j) / rad; s = max(s, step(h, (1.15 - l) * .95 * exp(-t * (1.1 + 1.6 * h))) * (smoothstep(1., .82, e) * (.35 + .65 * smoothstep(.45, .95, e)) + smoothstep(.45, .1, length(o - j - vec2(-.25, -.3) * rad) / rad) * .8)); } return s * f.w; } uniform vec3 uDeep, uSkyTop, uSkyHor, uFly, uFlyD, uFillCol; varying vec3 vP; varying float vZ;
       vec2 slope(vec2 p){
         vec2 g = vec2(0.); float t = uT;
         g += vec2(.8, .6) * cos(dot(p, vec2(.8, .6)) * 9. - t * 1.5 + sin(p.y * 2.1)) * .0105; g += vec2(-.5, .87) * cos(dot(p, vec2(-.5, .87)) * 14. - t * 2.1 + sin(p.x * 3.)) * .0095;
@@ -391,6 +413,7 @@ export async function start(canvas, hooks = {}) {
         float F = min(.02 + .98 * pow(1. - cs, 5.), 1.); F = min(1., F * mix(1.5, 2.6, uDay)); vec3 H = normalize(V - uKeyDir); float nh = max(dot(N, H), 0.), a2 = .0009, k = nh * nh * (a2 - 1.) + 1.; float glint = a2 / (3.1416 * k * k);
         vec3 c = mix(body, mir, F) + mir * (1. - F) * mix(.10, .28, uDay) * smoothstep(.10, .60, max(mir.r, mir.b)) * smoothstep(14., 5., vZ) * mix(.9 * smoothstep(3.9, 5.6, vZ), 1., smoothstep(-.02, .12, mir.r - mir.b)) + min(uKeyCol * sun * glint * F * .30, vec3(3.));
         float line = exp(-flatD / .010) * step(behind, vZ + .5) + .35 * exp(-flatD / .045) * step(behind, vZ + .5); c *= 1. - .78 * clamp(line, 0., 1.); c += (uKeyCol * sun * .010 + uFillCol * .018) * smoothstep(.012, .020, flatD) * smoothstep(.040, .026, flatD) * step(behind, vZ + .5);                 // the dark line where something meets the water
+        float ft = froth(vP.xz, uFoam) + froth(vP.xz, uFoam2); c = mix(c, uKeyCol * (.035 + .085 * sun) + uFillCol * .30, min(ft, 1.) * .80);
         if (uFlyD.z > .01) { vec3 rr = reflect(-V, normalize(vec3(N.x * .6, N.y, N.z * .6))); vec3 sg = vec3(uFlyD.x, 0., uFlyD.y) * -.155, ca = cross(uFly - sg * .35 - vP, rr), cb = cross(sg, rr); float m = length(ca + cb * clamp(-dot(ca, cb) / max(dot(cb, cb), 1e-5), 0., 1.)); float w = length(cross(uFly + vec3(uFlyD.x, 0., uFlyD.y) * .02 - vP, rr)); c *= 1. - uFlyD.z * (.85 * smoothstep(.018, .004, m) + .30 * smoothstep(.075, .030, w)); }   // insects show here only when they are low
         gl_FragColor = vec4(c, vZ); }` })); water.frustumCulled = false;
   const waterScene = new T.Scene(); waterScene.add(water);
@@ -493,8 +516,8 @@ export async function start(canvas, hooks = {}) {
     const W_ = Math.max(2, Math.round(w * sc)), H_ = Math.max(2, Math.round(h * sc)); if (size[0] === W_ && size[1] === H_) { cam.updateProjectionMatrix(); return; } size = [W_, H_];
     renderer.setPixelRatio(1); renderer.setSize(W_, H_, false); const S = (r, k) => r.setSize(Math.max(2, W_ * k | 0), Math.max(2, H_ * k | 0)); S(A0, 1); S(litRT, 1); S(B0, 1); S(ldr, 1); S(refl, small ? .4 : .55); S(aoRT, .5); S(aoBlur, .5); S(volRT, .5); S(softRT, .5); down.forEach((r, i) => S(r, .5 / 2 ** i)); up.forEach((r, i) => S(r, .5 / 2 ** i)); cam.updateProjectionMatrix();
     lotus.position.x = lotusAt.x = lerp(-.66, -1.16, kw); lotus.position.z = lotusAt.z = lerp(1.02, 1.16, kw); stem.position.x = lotusAt.x; stem.position.z = lotusAt.z; logG.position.set(lerp(1.62, 2.72, kw), -.012, lerp(-2.1, -1.42, kw)); floats.scale.setScalar(lerp(.92, 1.16, kw)); moonAt.x = lerp(.16, .325, kw);
-    perch.position.set(lerp(1.14, 1.72, kw), lerp(.0, .0, kw), lerp(2.02, 2.30, kw)); perch.rotation.y = .10; perch.scale.setScalar(lerp(.86, 1, kw)); scene.updateMatrixWorld(true);
-    { const fx = perch.position.x - .46 * perch.scale.x, fz = perch.position.z + .05, h = new T.Raycaster(V3(fx, 2, fz), V3(0, -1, 0)).intersectObject(slab)[0]; frogAt.set(fx, h ? h.point.y - .006 : .2, fz); }
+    perch.position.set(lerp(1.06, 1.72, kw), lerp(.0, .0, kw), lerp(2.02, 2.30, kw)); perch.rotation.y = .10; perch.scale.setScalar(lerp(.86, 1, kw)); scene.updateMatrixWorld(true);
+    { const fx = perch.position.x - .44 * perch.scale.x, fz = perch.position.z + .03, moved = Math.hypot(frogAt.x - fx, frogAt.z - fz) > 1e-4; frogAt.set(fx, rockAt(fx, fz), fz); if (!rig || moved) buildRig(); }
     const sh = lerp(.86, 0, kw); pads.forEach(q => { const d = q.userData; q.position.x = d.x + (d.z > -2 ? (d.x < 0 ? sh : -sh * .95) : 0); }); lilies.forEach(q => { const d = q.userData; q.position.x = d.x + (d.z > -2 ? (d.x < 0 ? sh : -sh * .95) : 0); });
     goboDone = false; setTime(day);
   }
@@ -540,15 +563,20 @@ export async function start(canvas, hooks = {}) {
     const dx = df.to.x - df.from.x, dz = df.to.z - df.from.z, want = df.dart && Math.hypot(dx, dz) > .05 ? Math.atan2(dx, dz) : df.yaw + .25 * Math.sin(now * .9) * dt; let d = ((want - df.yaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; df.yaw += d * Math.min(1, dt * 14);
     const j = df.dart ? 0 : 1; fly.position.set(df.p.x + j * .006 * Math.sin(now * 5.3), df.p.y + j * .009 * Math.sin(now * 3.7), df.p.z + j * .006 * Math.cos(now * 4.4)); fly.rotation.set(df.dart ? .22 : -.05, df.yaw, 0, 'YXZ'); flyGlass.position.copy(fly.position); flyGlass.rotation.copy(fly.rotation);
   }
-  const hop = { on: false, t0: 0, tx: 0, tz: 0, back: false, hid: false }, UPW = -.30;
-  function moveFrog() {
-    const breathe = .5 + .5 * Math.sin(now * 7.4), burst = ease(-.35, .25, Math.sin(now * .62)); throat.value = breathe * (.35 + .65 * burst); const b = now % 5.3; blink.value = b < .22 ? Math.sin(b / .22 * Math.PI) : 0;
-    let y = frogAt.y, px = frogAt.x, pz = frogAt.z, pitch = UPW + .03 * Math.sin(now * .5), sq = 1; const rest = -.86; let yaw = rest;
-    if (hop.on) { const a = now - hop.t0, D = .66, top = frogAt.y; if (a < .18) { sq = 1 - .18 * a / .18; } else if (a < .18 + D) { const t = (a - .18) / D; px = lerp(px, hop.tx, t); pz = lerp(pz, hop.tz, t); y = top * (1 - t) + 1.25 * t * (1 - t) - .34 * t * t; pitch = lerp(-.55, 1.0, t); yaw = hop.yaw; sq = 1.1; if (t > .80 && !hop.hit) { hop.hit = true; ring(hop.tx, hop.tz, .42); ring(hop.tx, hop.tz, .25); scare = now; scareX = hop.tx; scareZ = hop.tz; } }
-      else if (a < 2.9) y = -9; else if (a < 2.9 + D) { const t = (a - 2.9) / D; if (!hop.back) { hop.back = true; ring(hop.tx, hop.tz, .3); } px = lerp(hop.tx, px, t); pz = lerp(hop.tz, pz, t); y = top * t - .34 * (1 - t) * (1 - t) + 1.3 * t * (1 - t); pitch = lerp(-.8, .25, t); const d = ((rest - hop.yaw - Math.PI) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI; yaw = hop.yaw + Math.PI + d * ease(.1, 1, t); sq = 1.08; }
-      else { if (!hop.hid) { hop.hid = true; hooks.found && hooks.found(); } const t = a - 2.9 - D; sq = 1 - .14 * Math.sin(Math.min(1, t / .25) * Math.PI); if (t > .4) hop.on = false; } }
-    frog.position.set(px, y, pz); frog.rotation.set(pitch, yaw, 0, 'YXZ'); const k = FS * perch.scale.x; frog.scale.set(k / Math.sqrt(sq), k * sq, k / Math.sqrt(sq) * (sq > 1 ? 1.12 : 1));
+  const rockAt = (x, z) => { const c = Math.cos(perch.rotation.y), q = Math.sin(perch.rotation.y), k = perch.scale.x, a = x - perch.position.x, b = z - perch.position.z, u = clamp(((a * c - b * q) / k + 1) / 1.6 * 48, 0, 47.999), v = clamp(((a * q + b * c) / k + .5) * 30, 0, 29.999), i = u | 0, j = v | 0, f = u - i, g = v - j, H = (m, n) => slabTop[m * 31 + n]; return Math.max(.08, lerp(lerp(H(i, j), H(i + 1, j), f), lerp(H(i, j + 1), H(i + 1, j + 1), f), g)) * k + perch.position.y; };
+  const buildRig = () => { if (rig) { scene.remove(rig.mesh, ...rig.eyes); } const e = idx.frog; rig = makeFrog({ geometry: frogGeo, skin: new Uint8Array(buf, e.j, e.n * 4), weight: new Uint8Array(buf, e.w, e.n * 4), joints: idx.joints, material: frogSkin, eye: { geometry: eyeGeo, material: s => frogEyes[s], size: .0860 }, scale: FK * perch.scale.x, ground: rockAt, ring, splash: splashAt, drip: dripAt }); scene.add(rig.mesh, ...rig.eyes); rig.place(frogAt.x, frogAt.z, lerp(-1.02, -1.22, kw)); };
+  const frogGeo = model('frog', 1), eyeGeo = new T.SphereGeometry(1, 32, 24), frogEyes = { 1: frogEye(1), [-1]: frogEye(-1) };
+  // drops of water: thrown up by a splash, or falling off him. Plain ballistics, worked out on the graphics chip
+  let dropN = 0, lastDrip = 0; const ringlets = [];
+  const spawn = (x, y, z, vx, vy, vz, size) => { const i = dropN = (dropN + 1) % DROPS; sprayA.setXYZW(i, x, y, z, now); sprayB.setXYZW(i, vx, vy, vz, size); sprayA.needsUpdate = sprayB.needsUpdate = true; };
+  function splashAt(x, z, a, yaw) {
+    const fx = Math.sin(yaw), fz = Math.cos(yaw); ring(x, z, .40 * a); if (a > .5) ring(x + fx * .05, z + fz * .05, .26 * a); if (a > .9) { scare = now; scareX = x; scareZ = z; }
+    for (let i = 0, n = Math.round(96 * a); i < n; i++) { const t = B() * 6.2832, q = B(), up = (.5 + 2.1 * q * q) * Math.sqrt(a), out = (.18 + .62 * B()) * a; spawn(x + Math.cos(t) * .06, .005, z + Math.sin(t) * .06, Math.cos(t) * out + fx * .35 * a, up, Math.sin(t) * out + fz * .35 * a, .0036 + .0095 * B() ** 3 * a); }
+    for (let i = 0, n = Math.round(46 * a); i < n; i++) { const d = B(); spawn(x + fx * d * .24 + br(-.06, .06), -.04 - d * .26 - .05 * B(), z + fz * d * .24 + br(-.06, .06), br(-.05, .05) + fx * .10 * (1 - d), .10 + .16 * B(), br(-.05, .05) + fz * .10, -(.0030 + .0070 * B() ** 2)); }
+    crown.value.set(x, z, now, a); (a > .9 ? foam : foam2).set(x, z, now, a > .9 ? 1 : a * .8); for (let i = 0; i < 4; i++) ringlets.push([now + .28 + .30 * B(), x + br(-.34, .34), z + br(-.26, .26), .05]);
   }
+  const dripAt = c => { if (now - lastDrip < .035) return; lastDrip = now; spawn(c.x + br(-.10, .10), c.y - .03, c.z + br(-.07, .07), br(-.15, .15), br(-.3, .2), br(-.15, .15), .0038 + .0036 * B()); };
+  function moveFrog(dt) { rig.update(now, dt); const L = rig.state.leap; if (L) { const t = now - L.t0; if (t > L.push + .08 && t < L.in) { scare = now; scareX = L.target.x; scareZ = L.target.z; } else if (t >= L.in && t < L.air2) { scare = now - .5; scareX = rig.state.pose.pel.x; scareZ = rig.state.pose.pel.z; } } throat.value = rig.state.throat; lid.value = rig.state.lid; wetSkin.value = rig.state.wet; for (let i = ringlets.length; i--;) if (now > ringlets[i][0]) { const q = ringlets.splice(i, 1)[0]; ring(q[1], q[2], q[3]); } }
   // the drop swells on the tip of the long blade, lets go, and rings the water
   const tipW = V3(), DROP = 7.5;
   function moveDrop() {
@@ -557,7 +585,7 @@ export async function start(canvas, hooks = {}) {
     else { const t = a - 5.6, y = tipW.y - R0 * 2.1 - 3.6 * t * t; drop.visible = y > -.01; dropU.uC.value.set(tipW.x, y, tipW.z); dropU.uR.value = R0 * .92; dropU.uNeck.value = Math.max(0, .5 - t * 5); if (y < .01 && !dropU.hit) { dropU.hit = true; ring(tipW.x, tipW.z, .26); } }
   }
   function step(dt) {
-    now += dt; U.uT.value = now; swimFish(dt); moveDuck(dt); moveDragonfly(dt); moveFrog(); moveDrop();
+    now += dt; U.uT.value = now; swimFish(dt); moveDuck(dt); moveDragonfly(dt); moveFrog(dt); moveDrop();
     pads.forEach(p => { const { x, z, i } = p.userData; p.position.y = .011 + .0015 * Math.sin(now * 1.2 + i * 2); p.rotation.x = .007 * Math.sin(now * .9 + i); p.rotation.z = .007 * Math.cos(now * .8 + i * 1.7); });
     srcs[0].set(-.28 * floats.scale.x, floats.position.z, .010, .20); srcs[1].set(dk.x, dk.z, .030, .10); srcs[2].set(.50 * floats.scale.x, floats.position.z, .010, .20); srcs[3].set(lotusAt.x, lotusAt.z, .014, .012);
     digits.forEach((g, k) => { g.position.y = .010 * Math.sin(now * (1.15 + k * .13) + k * 2.1); g.rotation.z = .022 * Math.sin(now * .8 + k * 1.9); g.rotation.x = -.05 + .020 * Math.sin(now * .7 + k); });
@@ -626,7 +654,7 @@ export async function start(canvas, hooks = {}) {
     setDay(d) { target = d ? 1 : 0; if (calm || qs.has('still')) { setTime(target); draw(true); } },
     pointer(nx, ny) { par.tx = nx; par.ty = ny; },
     tap(nx, ny) { ray.setFromCamera(new T.Vector2(nx, ny), cam); if (!ray.ray.intersectPlane(ground, hit) || hit.z < -14 || hit.z > 4) return false; ring(hit.x, hit.z, .3); scare = now; scareX = hit.x; scareZ = hit.z; if (calm) draw(true); return true; },
-    dive() { if (hop.on) return false; if (calm) { hooks.found && hooks.found(); return true; } Object.assign(hop, { on: true, t0: now, tx: frogAt.x - br(.62, .88) * lerp(.8, 1, sx), tz: frogAt.z + br(-.45, .0), hit: false, back: false, hid: false }); hop.yaw = Math.atan2(hop.tx - frogAt.x, hop.tz - frogAt.z); return true; },
-    advance(sec) { for (let i = 0, n = Math.round(sec * 60); i < n; i++) step(1 / 60); draw(true); }, get busy() { return hop.on; }, info: () => ({ quality, size, calls: renderer.info.render.calls, ms: slow, gpu, timer: !!timer, fly: fly.position.toArray(), duck: dk.x, day }), spec: SPEC
+    dive() { if (rig.busy) return false; if (calm) { hooks.found && hooks.found(); return true; } const q = perch.scale.x * lerp(.84, 1, kw); rig.dive(now, V3(frogAt.x - br(1.22, 1.34) * q, 0, frogAt.z - br(.12, .30)), V3(frogAt.x - .68 * q, 0, frogAt.z - br(.16, .26)), () => hooks.found && hooks.found()); return true; },
+    advance(sec) { for (let i = 0, n = Math.round(sec * 60); i < n; i++) step(1 / 60); draw(true); }, get busy() { return rig.busy; }, rig: () => rig, info: () => ({ quality, size, calls: renderer.info.render.calls, ms: slow, gpu, timer: !!timer, fly: fly.position.toArray(), duck: dk.x, day }), spec: SPEC
   };
 }

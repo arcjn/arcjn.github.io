@@ -27,7 +27,7 @@ const spot = e => { const r = pond.getBoundingClientRect(); return [(e.clientX -
 pond.addEventListener('pointerdown', e => scene?.tap(...spot(e)));
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse') scene?.pointer(...spot(e)); });
 
-import('./main.js?v=4').then(m => m.start(pond, { day, found })).then(s => { scene = s; window.pond = s; if (day !== (location.hash === '#day' || (location.hash !== '#night' && saved() !== 'night'))) s.setDay(day); document.body.classList.add('live'); window.__ready = 1; })
+import('./main.js?v=5').then(m => m.start(pond, { day, found })).then(s => { scene = s; window.pond = s; if (day !== (location.hash === '#day' || (location.hash !== '#night' && saved() !== 'night'))) s.setDay(day); document.body.classList.add('live'); window.__ready = 1; })
   .catch(e => {                                                   // no WebGL 2: keep the picture, and offer the cartoon pond
     console.error(e); pond.remove(); const a = document.createElement('p'); a.innerHTML = 'This browser can\'t draw the 3D pond. <a href="/cartoon.html" style="color:#ffc873;pointer-events:auto">See the cartoon one</a>'; $('row').after(a); window.__ready = 1;
   });
