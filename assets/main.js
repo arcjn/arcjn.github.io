@@ -52,7 +52,7 @@ const IGN = `float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.0671105
 // Point 3: a light with real width. Blockers near the surface give sharp shadows, far ones give soft shadows.
 {
   const c = T.ShaderChunk.shadowmap_pars_fragment.replace('float getShadow(', 'float getShadowPlain('), at = c.lastIndexOf('#endif');
-  const [B, F] = small ? [8, 12] : [14, 22];
+  const [B, F] = small ? [8, 12] : [12, 18];
   T.ShaderChunk.shadowmap_pars_fragment = c.slice(0, at) + `
   ${IGN}
   float metres(float z){ return ${(KEY.near * KEY.far).toFixed(4)} / (${KEY.far.toFixed(4)} - z * ${(KEY.far - KEY.near).toFixed(4)}); }
@@ -81,6 +81,7 @@ float h31(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return frac
 float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }
 const mat3 RT = mat3(.36, .48, -.80, -.80, .60, 0., .48, .64, .60);
 float fb(vec3 p){ float a = n3(p) * .5; p = RT * p * 2.03; a += n3(p) * .28; p = RT * p * 2.07; a += n3(p) * .15; p = RT * p * 2.11; return a + n3(p) * .07; }
+vec3 bump(vec3 n, vec3 p, float h){ vec3 sx = dFdx(p), sy = dFdy(p), r1 = cross(sy, n), r2 = cross(n, sx); float d = dot(sx, r1); return normalize(abs(d) * n - sign(d) * (dFdx(h) * r1 + dFdy(h) * r2)); }
 float caustic(vec2 p, float t){ p *= 5.5; vec2 i = p; float c = 1.; for (int n = 0; n < 4; n++) { float s = t * (1. - 3.5 / float(n + 1)); i = p + vec2(cos(s - i.x) + sin(s + i.y), sin(s - i.y) + cos(s + i.x)); c += 1. / length(vec2(p.x / (sin(i.x + s) / .012), p.y / (cos(i.y + s) / .012))); } c = 1.17 - pow(c / 4., 1.4); return pow(abs(c), 8.); }
 `;
 // Every solid surface writes direct light and ambient light separately, so point 4's
@@ -258,7 +259,7 @@ export async function start(canvas, hooks = {}) {
       const w = rr(.26, .58), g = new T.BoxGeometry(1, 1, 1, 7, 6, 6), p = g.attributes.position, sd = rr(0, 99), q = V3(0, 0, 0), tone = rr(.75, 1.25);
       for (let i = 0; i < p.count; i++) { q.fromBufferAttribute(p, i); const s = V3(q.x, q.y, q.z).normalize().multiplyScalar(.62); q.lerp(s, .42); const n = .05 * Math.sin(q.x * 7 + sd) * Math.cos(q.y * 6 + sd * 2) + .04 * Math.sin(q.z * 9 + sd * 3 + q.x * 4); q.multiplyScalar(1 + n); p.setXYZ(i, q.x * w * 1.02, q.y * .46, q.z * .44); }
       g.computeVertexNormals(); g.rotateY(rr(-.14, .14)); g.rotateX(rr(-.06, .06)); g.translate(x + w / 2, -.145 + rr(-.035, .03), -.17 + rr(-.04, .05)); L.push({ g, c: (X, Y, Z, ny) => { const m = clamp((ny - .35) * 1.6 + .5 * Math.sin(X * 9 + Z * 7)) * .75; return [lerp(.135, .060, m) * tone, lerp(.120, .095, m) * tone, lerp(.095, .024, m) * tone]; } }); x += w * .98; }
-    add(merge(L), std({ vertexColors: true, roughness: .85 }, { wet: .075, env: .5, color: 'float st = fb(vW * 11.); diffuseColor.rgb *= .35 + 1.3 * st; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.15, .15, .11), smoothstep(.60, .70, fb(vW * 6. + 4.)) * .5);', normal: 'normal = normalize(normal + (vec3(fb(vW * 30.), fb(vW * 30. + 9.), fb(vW * 30. + 21.)) - .5) * 1.1);' })); }
+    add(merge(L), std({ vertexColors: true, roughness: .85 }, { wet: .075, env: .5, color: 'float st = fb(vW * 11.); diffuseColor.rgb *= .35 + 1.3 * st; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.15, .15, .11), smoothstep(.60, .70, fb(vW * 6. + 4.)) * .5);', normal: 'normal = bump(normal, -vViewPosition, fb(vW * 26.) * .020);' })); }
   add(new T.BoxGeometry(wallW, .62, .12), std({ color: C3(.022, .018, .012), roughness: 1 }, { env: .1 }), { at: [0, -.30, -.17], cast: false });
   add(new T.PlaneGeometry(wallW, .5, 60, 2), std({ color: C3(.060, .045, .028), roughness: .95 }, { env: .2, color: 'diffuseColor.rgb *= .6 + .8 * n3(vW * 30.);' }), { at: [0, .046, -.36], rot: [-Math.PI / 2, 0, 0], cast: false });
 
@@ -315,7 +316,7 @@ export async function start(canvas, hooks = {}) {
 
   // ---- turtle on a half-sunk log (point 24)
   const logG = new T.Group(); logG.position.set(1.62, -.012, .98); logG.rotation.set(0, .16, -.045); scene.add(logG);
-  add(model('log'), std({ vertexColors: true, roughness: .92 }, { wet: .055, env: .35, color: 'diffuseColor.rgb *= .45 + 1.1 * fb(vL * vec3(16., 46., 46.));', normal: 'normal = normalize(normal + (vec3(fb(vL * vec3(14., 50., 50.)), fb(vL * vec3(14., 50., 50.) + 9.), fb(vL * vec3(14., 50., 50.) + 21.)) - .5) * 1.5);' }), { to: logG });
+  add(model('log'), std({ vertexColors: true, roughness: .92 }, { wet: .055, env: .35, color: 'diffuseColor.rgb *= .45 + 1.1 * fb(vL * vec3(16., 46., 46.));', normal: 'normal = bump(normal, -vViewPosition, fb(vL * vec3(12., 44., 44.)) * .018);' }), { to: logG });
   const turtle = new T.Group(); turtle.position.set(-.16, .102, .085); turtle.rotation.set(-.14, -1.30, -.27, 'YXZ'); turtle.scale.setScalar(.43); logG.add(turtle);
   add(model('turtle'), std({ vertexColors: true, roughness: .95 }, { wet: .105, env: .55, vhead: 'attribute float aX; varying float vSh;\n', vert: 'vSh = aX;', fhead: 'varying float vSh;', rough: 'roughnessFactor = mix(.55, .95, vSh);', color: 'diffuseColor.rgb *= .82 + .36 * n3(vL * 40.);' }), { to: turtle });
   for (const s of [-1, 1]) add(new T.SphereGeometry(.014, 12, 10), eyeMat('', 'x'), { to: turtle, at: [.052 * s, .262, .785], cast: false });
@@ -566,15 +567,17 @@ export async function start(canvas, hooks = {}) {
   // One frame
   // -------------------------------------------------------------------------
   const eye0 = V3(0, 1.27, 4.05);
-  function draw() {
+  let drawn = 0;
+  function draw(all) {
+    const both = all || drawn++ < 2, doMirror = both || drawn & 1, doShadow = both || !doMirror;
     par.x += (par.tx - par.x) * .05; par.y += (par.ty - par.y) * .05; const back = wide < 1.25 ? lerp(.55, 0, clamp((wide - .45) / .8)) : 0;
-    cam.position.set(eye0.x + par.x * .16, eye0.y + par.y * .07 + back * .22, eye0.z + back); look0.set(par.x * .05, lerp(-1.02, -1.30, clamp(back * 2)), WALL_Z); cam.lookAt(look0); cam.updateMatrixWorld(); aimMirror();
+    cam.position.set(eye0.x + par.x * .16, eye0.y + par.y * .07 + back * .22, eye0.z + back); look0.set(par.x * .05, lerp(-1.02, -1.30, clamp(back * 2)), WALL_Z); cam.lookAt(look0); cam.updateMatrixWorld(); if (doMirror) aimMirror();
     G.uRes.value.set(...size); G.uPx.value = size[1] * cam.projectionMatrix.elements[5] * .5; const pj = [cam.projectionMatrix.elements[0], cam.projectionMatrix.elements[5]]; W.uProj.value.set(...pj);
-    renderer.shadowMap.needsUpdate = true;
+    renderer.shadowMap.needsUpdate = doShadow;
     // mirror image for puddles and pond; insects only show in it near the surface (point 25)
-    W.uFly.value.copy(fly.position); W.uFlyD.value.set(Math.sin(fly.rotation.y), Math.cos(fly.rotation.y), .62 * (1 - ease(.14, .46, fly.position.y))); flyBody.visible = false; fishMesh.visible = false; U.uMirror.value = 1; U.uRefl.value = null;
-    renderer.setRenderTarget(refl); renderer.setClearColor(0, 1); renderer.clear(); renderer.render(scene, mirrorCam); G.uShadow.value = key.shadow.map.texture; G.uKeyMat.value.copy(key.shadow.matrix); wings.visible = false; G.uPx.value *= .55; renderer.render(glass, mirrorCam); G.uPx.value /= .55; wings.visible = true;
-    U.uMirror.value = 0; U.uRefl.value = refl.texture; flyBody.visible = true; fishMesh.visible = true;
+    W.uFly.value.copy(fly.position); W.uFlyD.value.set(Math.sin(fly.rotation.y), Math.cos(fly.rotation.y), .62 * (1 - ease(.14, .46, fly.position.y))); if (doMirror) { flyBody.visible = false; fishMesh.visible = false; U.uMirror.value = 1; U.uRefl.value = null;
+    renderer.setRenderTarget(refl); renderer.setClearColor(0, 1); renderer.clear(); renderer.render(scene, mirrorCam); G.uShadow.value = key.shadow.map.texture; G.uKeyMat.value.copy(key.shadow.matrix); wings.visible = false; G.uPx.value *= .55; renderer.render(glass, mirrorCam); G.uPx.value /= .55; wings.visible = true; U.uMirror.value = 0; }
+    U.uRefl.value = refl.texture; flyBody.visible = true; fishMesh.visible = true;
     renderer.setRenderTarget(A0); renderer.clear(); renderer.render(scene, cam);
     const t2 = (r, v) => v.set(1 / r.width, 1 / r.height);
     pAO.uniforms.tD.value = A0.textures[0]; pAO.uniforms.uProj.value.set(...pj); t2(A0, pAO.uniforms.uTexel.value); run(pAO, aoRT); pAOB.uniforms.tA.value = aoRT.texture; t2(aoRT, pAOB.uniforms.uTexel.value); run(pAOB, aoBlur);
@@ -591,21 +594,32 @@ export async function start(canvas, hooks = {}) {
   // Running it
   // -------------------------------------------------------------------------
   let target = hooks.day ? 1 : 0, raf = 0, last = 0, slow = 0, count = 0, stopped = false;
-  setTime(target); resize(); new ResizeObserver(() => { resize(); if (calm || stopped) draw(); }).observe(canvas);
+  setTime(target); resize(); new ResizeObserver(() => { resize(); if (calm || stopped) draw(true); }).observe(canvas);
   for (let i = 0, n = Math.round((+qs.get('at') || 2) * 30); i < n; i++) step(1 / 30);
-  draw();
+  draw(true);
+  const gl = renderer.getContext(), timer = gl.getExtension('EXT_disjoint_timer_query_webgl2'), asked = []; let gpu = 0, seen = 0, before = 0, settled = false;
+  const ask = () => { if (!timer || asked.length > 3) return null; const q = gl.createQuery(); gl.beginQuery(timer.TIME_ELAPSED_EXT, q); return q; };
+  const collect = () => { while (asked.length && gl.getQueryParameter(asked[0], gl.QUERY_RESULT_AVAILABLE)) { const q = asked.shift(), ms = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6; gl.deleteQuery(q); if (!gl.getParameter(timer.GPU_DISJOINT_EXT) && ms > 0 && ms < 400) { gpu = gpu ? lerp(gpu, ms, .1) : ms; seen++; } } };
+  const setQuality = q => { quality = clamp(q, .25, 1); gpu = slow = seen = 0; resize(); };
+  function tune() {                                              // called every 24 frames
+    if (timer) { if (seen < 16) return; if (gpu > 14.5 && quality > .25) setQuality(quality * clamp(12.5 / gpu, .5, .9)); else if (gpu < 7.5 && quality < 1) setQuality(quality * 1.2); return; }
+    if (settled) return;                                         // no timer: lower it only while lowering it helps
+    if (before && slow > before * .9) { settled = true; setQuality(quality / .7); return; }
+    if (slow > 24 && quality > .25) { before = slow; setQuality(quality * .7); }
+  }
   const tick = t => {
     raf = requestAnimationFrame(tick); const ms = t - last; last = t; const dt = Math.min(.05, ms / 1000); if (document.hidden) return;
     if (day !== target) { const d = clamp(day + Math.sign(target - day) * dt / 2.6); setTime(Math.abs(d - target) < .004 ? target : d); }
-    step(dt); draw(); if (++count > 12 && ms < 400) { slow = lerp(slow || ms, ms, .08); if (count % 24 === 0) { if (slow > 24 && quality > .26) { quality = Math.max(.25, quality * clamp(19 / slow, .5, .85)); slow = 0; resize(); } else if (slow < 12.5 && quality < 1 && count > 400 && count % 450 === 0) { quality = Math.min(1, quality * 1.15); resize(); } } }
+    step(dt); const q = ask(); draw(); if (q) { gl.endQuery(timer.TIME_ELAPSED_EXT); asked.push(q); } if (timer) collect();
+    if (++count > 12 && ms < 400) slow = slow ? lerp(slow, ms, .08) : ms; if (count > 12 && count % 24 === 0) tune();
   };
   if (!calm && !qs.has('still')) raf = requestAnimationFrame(t => { last = t; tick(t); });
   const ray = new T.Raycaster(), ground = new T.Plane(V3(0, 1, 0), 0), hit = V3();
   return {
-    setDay(d) { target = d ? 1 : 0; if (calm || qs.has('still')) { setTime(target); draw(); } },
+    setDay(d) { target = d ? 1 : 0; if (calm || qs.has('still')) { setTime(target); draw(true); } },
     pointer(nx, ny) { par.tx = nx; par.ty = ny; },
-    tap(nx, ny) { ray.setFromCamera(new T.Vector2(nx, ny), cam); if (!ray.ray.intersectPlane(ground, hit) || hit.z < .05 || hit.z > 4) return false; ring(hit.x, hit.z, .3); scare = now; scareX = hit.x; scareZ = hit.z; if (calm) draw(); return true; },
+    tap(nx, ny) { ray.setFromCamera(new T.Vector2(nx, ny), cam); if (!ray.ray.intersectPlane(ground, hit) || hit.z < .05 || hit.z > 4) return false; ring(hit.x, hit.z, .3); scare = now; scareX = hit.x; scareZ = hit.z; if (calm) draw(true); return true; },
     dive() { if (hop.on) return false; if (calm) { hooks.found && hooks.found(); return true; } const s = B() < .5 ? -1 : 1; Object.assign(hop, { on: true, t0: now, tx: frogAt.x + s * br(.42, .58) * lerp(.8, 1, sx), tz: 1.28 + br(.45, .62), hit: false, back: false, hid: false }); hop.yaw = Math.atan2(hop.tx - frogAt.x, hop.tz - frogAt.z); return true; },
-    advance(sec) { for (let i = 0, n = Math.round(sec * 60); i < n; i++) step(1 / 60); draw(); }, get busy() { return hop.on; }, info: () => ({ quality, size, calls: renderer.info.render.calls, ms: slow, fly: fly.position.toArray(), duck: dk.x, day }), spec: SPEC
+    advance(sec) { for (let i = 0, n = Math.round(sec * 60); i < n; i++) step(1 / 60); draw(true); }, get busy() { return hop.on; }, info: () => ({ quality, size, calls: renderer.info.render.calls, ms: slow, gpu, timer: !!timer, fly: fly.position.toArray(), duck: dk.x, day }), spec: SPEC
   };
 }
