@@ -42,7 +42,7 @@ const bedY = (x, z) => -(.50 + .62 * ease(2.1, .2, z) + .45 * ease(.4, -7, z) + 
 // Shared shader pieces
 // ---------------------------------------------------------------------------
 const U = {                                                     // uniforms every material can see
-  uT: { value: 0 }, uDay: { value: 0 }, uMirror: { value: 0 }, uGobo: { value: null },
+  uT: { value: 0 }, uDay: { value: 0 }, uMirror: { value: 0 }, uGobo: { value: null }, uCaus: { value: null }, uNoise: { value: null },
   uSkyTop: { value: C3(0, 0, 0) }, uSkyHor: { value: C3(0, 0, 0) }, uGnd: { value: C3(0, 0, 0) },
   uRefl: { value: null }, uReflMat: { value: new T.Matrix4() }, uPuddle: { value: null }, uKeyCol: { value: C3(1, 1, 1) }, uKeyDir: { value: V3(0, 1, 0) }
 };
@@ -59,16 +59,16 @@ const IGN = `float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.0671105
   float getShadow(sampler2D map, vec2 size, float strength, float bias, float width, vec4 coord){
     vec3 c = coord.xyz / coord.w;
     if (coord.w <= 0. || c.z > 1. || any(lessThan(c.xy, vec2(0.))) || any(greaterThan(c.xy, vec2(1.)))) return 1.;
-    float gobo = mix(1., texture2D(uGobo, c.xy).r, uDay), here = metres(c.z), eps = .024 + .0012 * here;
-    if (uMirror > .5) return gobo * step(here - eps * 2., metres(unpackRGBAToDepth(texture2D(map, c.xy))));
+    float gobo = mix(1., textureLod(uGobo, c.xy, 0.).r, uDay), here = metres(c.z), eps = .024 + .0012 * here; if (gobo < .03) return 0.;
+    if (uMirror > .5) return gobo * step(here - eps * 2., metres(unpackRGBAToDepth(textureLod(map, c.xy, 0.))));
     float uvPerMetre = 1. / (2. * here * ${Math.tan(KEY.angle).toFixed(5)}), turn = ign(gl_FragCoord.xy) * 6.2831853;
-    if (vW.y < -.45) { float s = 0.; for (int i = 0; i < 8; i++) s += step(here - eps * 2.5, metres(unpackRGBAToDepth(texture2D(map, c.xy + disk(i, 8., turn) * .045 * uvPerMetre)))); return gobo * s * .125; }
+    if (vW.y < -.16 || gl_FragCoord.w < .135) { float s = 0.; for (int i = 0; i < 8; i++) s += step(here - eps * 2.5, metres(unpackRGBAToDepth(textureLod(map, c.xy + disk(i, 8., turn) * .045 * uvPerMetre, 0.)))); return gobo * s * .125; }
     float sum = 0., n = 0., reach = .5 * width * uvPerMetre * .8;
-    for (int i = 0; i < ${B}; i++) { float d = metres(unpackRGBAToDepth(texture2D(map, c.xy + disk(i, ${B}., turn) * reach))); if (d < here - eps) { sum += d; n += 1.; } }
-    for (int i = 0; i < 5; i++) { float d = metres(unpackRGBAToDepth(texture2D(map, c.xy + (i == 0 ? vec2(0.) : disk(i - 1, 4., turn) * reach * .24)))); if (d < here - eps) { sum += d; n += 1.; } }      // close by too, so a thin blocker is never missed
+    for (int i = 0; i < ${B}; i++) { float d = metres(unpackRGBAToDepth(textureLod(map, c.xy + disk(i, ${B}., turn) * reach, 0.))); if (d < here - eps) { sum += d; n += 1.; } }
+    for (int i = 0; i < 5; i++) { float d = metres(unpackRGBAToDepth(textureLod(map, c.xy + (i == 0 ? vec2(0.) : disk(i - 1, 4., turn) * reach * .24), 0.))); if (d < here - eps) { sum += d; n += 1.; } }      // close by too, so a thin blocker is never missed
     if (n < .5) return gobo;
     float blocker = sum / n, blur = max(.5 * width * (here - blocker) / blocker * uvPerMetre, 1.1 / size.x), lit = 0.;
-    for (int i = 0; i < ${F}; i++) lit += step(here - eps * (1. + blur * 22.), metres(unpackRGBAToDepth(texture2D(map, c.xy + disk(i, ${F}., turn + 1.7) * blur))));
+    for (int i = 0; i < ${F}; i++) lit += step(here - eps * (1. + blur * 22.), metres(unpackRGBAToDepth(textureLod(map, c.xy + disk(i, ${F}., turn + 1.7) * blur, 0.))));
     return gobo * lit / ${F}.;
   }
 ` + c.slice(at);
@@ -82,22 +82,18 @@ const IGN = `float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.0671105
 
 const HEAD = `
 layout(location = 1) out highp vec4 outAmb;
-uniform float uT, uDay, uMirror; uniform sampler2D uGobo; uniform vec3 uSkyTop, uSkyHor, uGnd, uKeyCol, uKeyDir; varying vec3 vW; varying vec3 vL;
+uniform float uT, uDay, uMirror; uniform sampler2D uGobo, uCaus; uniform highp sampler3D uNoise; uniform vec3 uSkyTop, uSkyHor, uGnd, uKeyCol, uKeyDir; varying vec3 vW; varying vec3 vL;
 vec3 skyEnv(vec3 d, float r){ vec3 c = mix(uSkyHor, uSkyTop, smoothstep(0., .7, d.y)); return mix(uGnd, c, smoothstep(-.25 - .3 * r, .12 + .3 * r, d.y)); }
-float h31(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
-float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }
+float n3(vec3 p){ vec3 i = floor(p), f = fract(p); return textureLod(uNoise, (i + f*f*(3.-2.*f) + .5) / 64., 0.).r; }
 const mat3 RT = mat3(.36, .48, -.80, -.80, .60, 0., .48, .64, .60);
 float fb(vec3 p){ float a = n3(p) * .5; p = RT * p * 2.03; a += n3(p) * .28; p = RT * p * 2.07; a += n3(p) * .15; p = RT * p * 2.11; return a + n3(p) * .07; }
 vec3 bump(vec3 n, vec3 p, float h){ vec3 sx = dFdx(p), sy = dFdy(p), r1 = cross(sy, n), r2 = cross(n, sx); float d = dot(sx, r1); return normalize(abs(d) * n - sign(d) * (dFdx(h) * r1 + dFdy(h) * r2)); }
-vec2 cell(vec2 c, float t){ vec2 h = fract(sin(vec2(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)))) * 43758.5453); return .5 + .42 * sin(t + 6.2831 * h); }
-float web(vec2 p, float t){ vec2 b = floor(p), f = p - b; float a = 9., d = 9.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(float(x), float(y)); vec2 r = o + cell(b + o, t) - f; float l = dot(r, r); if (l < a) { d = a; a = l; } else d = min(d, l); } return sqrt(d) - sqrt(a); }
-float caustic(vec2 p, float t){ p += .035 * vec2(sin(p.y * 7. + t * 1.3) + sin(p.x * 11. - t), cos(p.x * 8. - t * 1.1) + sin(p.y * 13. + t)); float w = web(p * 5.6, t * 1.7), v = web(p * 9.5 + 7.3, t * 2.1 + 2.), big = .5 + .5 * sin(p.x * 2.3 + t * .5) * sin(p.y * 2.9 - t * .4); return .10 + exp(-w * 11.) * (.75 + .9 * big) + exp(-v * 9.) * .42 * big; }
+float caustic(vec2 p){ return texture2D(uCaus, p / 2.4).r; }
 `;
 // Every solid surface writes direct light and ambient light separately, so point 4's
 // shading in the creases can be applied to the ambient part alone.
-let programs = 0;
 function lit(mat, o = {}) {
-  const key = 'lit' + programs++;
+  const { uniforms, ...words } = o, key = 'lit' + JSON.stringify(words);
   mat.customProgramCacheKey = () => key;
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, o.uniforms || {});
@@ -121,7 +117,7 @@ function lit(mat, o = {}) {
       .replace('#include <opaque_fragment>', `
         vec3 dirL = reflectedLight.directDiffuse + reflectedLight.directSpecular * ${o.noSpec || '1.'} + totalEmissiveRadiance;
         vec3 ambL = reflectedLight.indirectDiffuse + reflectedLight.indirectSpecular;
-        if (uDay > .01 && vW.y < -.01) dirL *= mix(1., .40 + 2.5 * min(caustic(vW.xz + vW.y * .4, uT * .5), 2.2), uDay * smoothstep(-.01, -.12, vW.y));
+        if (uDay > .01 && uMirror < .5 && vW.y < -.01) dirL *= mix(1., .40 + 2.5 * min(caustic(vW.xz + vW.y * .4), 2.2), uDay * smoothstep(-.01, -.12, vW.y));
         ${o.out || ''}
         outAmb = vec4(ambL, 1.); gl_FragColor = vec4(dirL + ambL * uMirror, ${o.alpha || 'vViewPosition.z'});`)
       .replace('#include <tonemapping_fragment>', '').replace('#include <colorspace_fragment>', '').replace('#include <fog_fragment>', '').replace('#include <premultiplied_alpha_fragment>', '').replace('#include <dithering_fragment>', '');
@@ -150,7 +146,7 @@ function unpack(idx, buf, k, linear) {
 // The world
 // ---------------------------------------------------------------------------
 export async function start(canvas, hooks = {}) {
-  const renderer = new T.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false, depth: false });
+  const renderer = new T.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false, depth: false }); renderer.debug.checkShaderErrors = qs.has('still');
   if (!renderer.capabilities.isWebGL2) throw new Error('WebGL 2 is needed');
   renderer.getContext().getExtension('EXT_color_buffer_float'); renderer.getContext().getExtension('EXT_color_buffer_half_float');
   renderer.toneMapping = T.NoToneMapping; renderer.outputColorSpace = T.LinearSRGBColorSpace; renderer.autoClear = false;
@@ -158,7 +154,7 @@ export async function start(canvas, hooks = {}) {
 
   const [pc, pn, around, idx, buf] = await Promise.all([
     tex('pebbles_color.webp', 1), tex('pebbles_normal.webp'), tex('around.webp', 1),
-    fetch(HERE + 'models/life.json?v=3').then(r => r.json()), fetch(HERE + 'models/life.bin?v=3').then(r => r.arrayBuffer())]);
+    fetch(HERE + 'models/life.json?v=4').then(r => r.json()), fetch(HERE + 'models/life.bin?v=4').then(r => r.arrayBuffer())]);
   const model = (k, lin) => unpack(idx, buf, k, lin);
 
   const scene = new T.Scene(), glass = new T.Scene();           // solid things / see-through things
@@ -185,10 +181,14 @@ export async function start(canvas, hooks = {}) {
         outAmb = vec4(0., 0., 0., 1.); gl_FragColor = vec4(mix(n, c * mix(vec3(1.2), vec3(.98, 1.16, 1.42), open), uDay), 1000.); }`
   })); sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
 
+  const deepOnly = [];
+  { const q = rng(5), d = new Uint16Array(64 ** 3); for (let i = 0; i < d.length; i++) d[i] = T.DataUtils.toHalfFloat(q()); const t = new T.Data3DTexture(d, 64, 64, 64); Object.assign(t, { format: T.RedFormat, type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, wrapR: T.RepeatWrapping, needsUpdate: true }); U.uNoise.value = t; }
   // ---- pond floor: pebbles and sand, no green
   for (const t of [pc, pn]) t.repeat.set(36 / 2, 30 / 2);
   { const g = new T.PlaneGeometry(36, 30, 110, 100).rotateX(-Math.PI / 2).translate(0, 0, -9), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, bedY(p.getX(i), p.getZ(i))); g.computeVertexNormals();
     add(g, std({ map: pc, normalMap: pn, normalScale: new T.Vector2(SPEC.normalStrength, SPEC.normalStrength), roughness: .6 }, { env: 0, color: 'float silt = smoothstep(.46, .74, n3(vW * 1.3 + 2.) * .65 + n3(vW * 4.1) * .35); diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.45)); diffuseColor.rgb = mix(diffuseColor.rgb * vec3(1.02, 1.0, .93), diffuseColor.rgb * vec3(.30, .25, .185), silt * .85);' }), { cast: false }); }
+
+  deepOnly.push(scene.children[scene.children.length - 1]);
 
   // ---- rocks: dry on top, wet where the water reaches them
   const rockMat = (moss, o = {}) => std({ vertexColors: true, roughness: SPEC.roughDry }, { wet: .035, env: .45, keepColor: true, vhead: 'attribute float aX; varying float vMoss;\n', vert: 'vMoss = aX;', fhead: 'varying float vMoss;',
@@ -203,7 +203,7 @@ export async function start(canvas, hooks = {}) {
   { const g = new T.IcosahedronGeometry(1, 4), a = g.attributes.position, v = V3(); for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); const k = 1 + .10 * Math.sin(v.x * 2.3 + 1) * Math.cos(v.z * 2.9) + .06 * Math.sin(v.y * 4.1 + v.x * 3); a.setXYZ(i, v.x * k, v.y * k * .62, v.z * k * .82); } g.computeVertexNormals();
     const n = small ? 70 : 130, x = new T.InstancedMesh(g, std({ roughness: .5 }, { env: .2, color: 'float cf = fb(vW * 9.); diffuseColor.rgb *= .45 + 1.1 * cf;', normal: 'normal = bump(normal, -vViewPosition, fb(vW * 26.) * .006);' }), n), m4 = new T.Matrix4(), tint = [C3(.20, .17, .13), C3(.30, .25, .18), C3(.26, .17, .085), C3(.14, .135, .125), C3(.34, .31, .26)];
     for (let i = 0; i < n; i++) { const t = R(), cx = rr(-2.6, 2.6) * (.5 + .7 * t), cz = 2.75 - 4.6 * Math.pow(R(), .8), q = .035 + .085 * R() ** 2; EU0.set(rr(-.3, .3), rr(0, 6.3), rr(-.3, .3)); x.setMatrixAt(i, m4.compose(V3(cx, bedY(cx, cz) + q * .18, cz), new T.Quaternion().setFromEuler(EU0), V3(q * rr(.9, 1.4), q, q))); x.setColorAt(i, tint[R() * 5 | 0]); }
-    x.castShadow = x.receiveShadow = true; x.frustumCulled = false; scene.add(x); }
+    x.castShadow = x.receiveShadow = true; x.frustumCulled = false; scene.add(x); deepOnly.push(x); }
   const perch = new T.Group(); scene.add(perch); const slab = add(model('slab', 1), rockMat(1), { to: perch });
 
   // ---- the 404: pool floats, half sunk, with light inside them at night
@@ -417,6 +417,12 @@ export async function start(canvas, hooks = {}) {
       gl_FragColor = vec4(clamp(1. - sum / float(K) * 2.9, 0., 1.), -P.z, 0., 1.); }`, { tD: uv1(null), uProj: uv1(new T.Vector2()), uTexel: uv1(new T.Vector2()) });
   const pAOB = pass(`uniform sampler2D tA; uniform vec2 uTexel; void main(){ vec2 c = texture2D(tA, vUv).rg; float s = 0., w = 0.; for (int x = -2; x <= 2; x++) for (int y = -2; y <= 2; y++) { vec2 q = texture2D(tA, vUv + vec2(x, y) * uTexel).rg; float k = exp(-abs(q.g - c.g) * 14. / (1. + c.g * .3)); s += q.r * k; w += k; } gl_FragColor = vec4(s / w, c.g, 0., 1.); }`, { tA: uv1(null), uTexel: uv1(new T.Vector2()) });
   const pLit = pass(`uniform sampler2D tD, tM, tA; void main(){ vec4 d = texture2D(tD, vUv); gl_FragColor = vec4(min(d.rgb + texture2D(tM, vUv).rgb * texture2D(tA, vUv).r, vec3(60.)), d.a); }`, { tD: uv1(null), tM: uv1(null), tA: uv1(null) });
+  // sunlight focused by ripples: a bright web that tiles every 2.4 m
+  const causRT = new T.WebGLRenderTarget(small ? 384 : 512, small ? 384 : 512, { type: T.HalfFloatType, format: T.RGBAFormat, colorSpace: T.NoColorSpace, depthBuffer: false, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, anisotropy: 4 }); U.uCaus.value = causRT.texture;
+  const pCaus = pass(`uniform float uT; vec2 cell(vec2 c, float t){ vec2 h = fract(sin(vec2(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)))) * 43758.5453); return .5 + .42 * sin(t + 6.2831 * h); }
+    float web(vec2 p, float n, float t){ vec2 b = floor(p), f = p - b; float a = 9., d = 9.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(float(x), float(y)), q = o + cell(mod(b + o, n), t) - f; float l = dot(q, q); d = l < a ? a : min(d, l); a = min(a, l); } return sqrt(d) - sqrt(a); }
+    void main(){ float t = uT * .5; vec2 k = vUv * 6.2831853, p = vUv * 2.4 + .035 * vec2(sin(k.y * 3. + t * 1.3) + sin(k.x * 4. - t), cos(k.x * 3. - t * 1.1) + sin(k.y * 5. + t)); p /= 2.4;
+      float w = web(p * 14., 14., t * 1.7), v = web(p * 23. + 7.3, 23., t * 2.1 + 2.), big = .5 + .5 * sin(k.x + t * .5) * sin(k.y - t * .4); gl_FragColor = vec4(.10 + exp(-w * 11.) * (.75 + .9 * big) + exp(-v * 9.) * .42 * big, 0., 0., 1.); }`, { uT: U.uT });
   const pCopy = pass('uniform sampler2D tD; void main(){ gl_FragColor = texture2D(tD, vUv); }', { tD: uv1(null) });
   // point 5: thin fog. Light only shows in it where a beam crosses it.
   const pVol = pass(SUN + IGN + `uniform sampler2D tD; uniform mat4 uInv; uniform vec3 uEye, uAmb; uniform float uDens; 
@@ -569,11 +575,11 @@ export async function start(canvas, hooks = {}) {
     par.x += (par.tx - par.x) * .05; par.y += (par.ty - par.y) * .05; const pitch = lerp(34.5, 26.5, kw) * Math.PI / 180;
     cam.position.set(eye0.x + par.x * .16, lerp(2.5, eye0.y, kw) + par.y * .07, lerp(5.05, eye0.z, kw)); look0.set(cam.position.x * .35, cam.position.y - Math.sin(pitch) * 4, cam.position.z - Math.cos(pitch) * 4); cam.lookAt(look0); cam.updateMatrixWorld(); pSoft.uniforms.uFar.value = lerp(6.6, 5.4, kw); if (doMirror) aimMirror();
     G.uRes.value.set(...size); G.uPx.value = size[1] * cam.projectionMatrix.elements[5] * .5; const pj = [cam.projectionMatrix.elements[0], cam.projectionMatrix.elements[5]]; W.uProj.value.set(...pj);
-    renderer.shadowMap.needsUpdate = doShadow;
+    renderer.shadowMap.needsUpdate = doShadow; if (day > .01) run(pCaus, causRT);
     // mirror image for puddles and pond; insects only show in it near the surface (point 25)
-    W.uFly.value.copy(fly.position); W.uFlyD.value.set(Math.sin(fly.rotation.y), Math.cos(fly.rotation.y), .62 * (1 - ease(.14, .46, fly.position.y))); if (doMirror) { flyBody.visible = false; fishMesh.visible = false; U.uMirror.value = 1; U.uRefl.value = null;
+    W.uFly.value.copy(fly.position); W.uFlyD.value.set(Math.sin(fly.rotation.y), Math.cos(fly.rotation.y), .62 * (1 - ease(.14, .46, fly.position.y))); if (doMirror) { flyBody.visible = false; fishMesh.visible = false; deepOnly.forEach(q => q.visible = false); U.uMirror.value = 1; U.uRefl.value = null;
     renderer.setRenderTarget(refl); renderer.setClearColor(0, 1); renderer.clear(); renderer.render(scene, mirrorCam); G.uShadow.value = key.shadow.map.texture; G.uKeyMat.value.copy(key.shadow.matrix); wings.visible = false; const dv = drop.visible; drop.visible = false; G.uPx.value *= .55; renderer.render(glass, mirrorCam); G.uPx.value /= .55; wings.visible = true; drop.visible = dv; U.uMirror.value = 0; }
-    U.uRefl.value = refl.texture; flyBody.visible = true; fishMesh.visible = true;
+    U.uRefl.value = refl.texture; flyBody.visible = true; fishMesh.visible = true; deepOnly.forEach(q => q.visible = true);
     renderer.setRenderTarget(A0); renderer.clear(); renderer.render(scene, cam);
     const t2 = (r, v) => v.set(1 / r.width, 1 / r.height);
     pAO.uniforms.tD.value = A0.textures[0]; pAO.uniforms.uProj.value.set(...pj); t2(A0, pAO.uniforms.uTexel.value); run(pAO, aoRT); pAOB.uniforms.tA.value = aoRT.texture; t2(aoRT, pAOB.uniforms.uTexel.value); run(pAOB, aoBlur);
@@ -593,6 +599,7 @@ export async function start(canvas, hooks = {}) {
   let target = hooks.day ? 1 : 0, raf = 0, last = 0, slow = 0, count = 0, stopped = false;
   setTime(target); resize(); new ResizeObserver(() => { resize(); if (calm || stopped) draw(true); }).observe(canvas);
   for (let i = 0, n = Math.round((+qs.get('at') || 2) * 30); i < n; i++) step(1 / 30);
+  renderer.setRenderTarget(A0); await renderer.compileAsync(scene, cam); renderer.setRenderTarget(null);
   draw(true);
   const gl = renderer.getContext(), timer = gl.getExtension('EXT_disjoint_timer_query_webgl2'), asked = []; let gpu = 0, seen = 0;
   const ask = () => { if (!timer || asked.length > 3) return null; const q = gl.createQuery(); gl.beginQuery(timer.TIME_ELAPSED_EXT, q); return q; };
