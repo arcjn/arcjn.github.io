@@ -38,17 +38,18 @@ export function makeFrog({ geometry, skin, weight, joints, material, eye, scale:
 
   // ---- a pose: where the body is, and where hands and feet should be (all in the world)
   const quat = (yaw, pitch, roll = 0) => new T.Quaternion().setFromEuler(new T.Euler(-pitch, yaw, roll, 'YXZ'));
-  const body = (pel, yaw, pitch, chest, head, roll = 0) => ({ pel, yaw, pitch, chest, head, roll, legs: [], arms: [] });
-  const spine = p => { const q = quat(p.yaw, p.pitch, p.roll), c = p.pel.clone().add(CHE.clone().sub(PEL).multiplyScalar(k).applyQuaternion(q)), qc = quat(p.yaw, p.pitch + p.chest, p.roll), h = c.clone().add(HEA.clone().sub(CHE).multiplyScalar(k).applyQuaternion(qc)), qh = quat(p.yaw, p.pitch + p.chest + p.head, p.roll * .5); return { q, c, qc, h, qh }; };
+  const body = (pel, yaw, pitch, chest, head, roll = 0, turn = 0) => ({ pel, yaw, pitch, chest, head, roll, turn, legs: [], arms: [] });
+  const spine = p => { const q = quat(p.yaw, p.pitch, p.roll), c = p.pel.clone().add(CHE.clone().sub(PEL).multiplyScalar(k).applyQuaternion(q)), qc = quat(p.yaw, p.pitch + p.chest, p.roll), h = c.clone().add(HEA.clone().sub(CHE).multiplyScalar(k).applyQuaternion(qc)), qh = quat(p.yaw + p.turn, p.pitch + p.chest + p.head, p.roll * .5); return { q, c, qc, h, qh }; };
   const hipOf = (p, S, s) => flip(J.hip, s).sub(PEL).multiplyScalar(k).applyQuaternion(S.q).add(p.pel), shoOf = (S, s) => flip(J.sho, s).sub(CHE).multiplyScalar(k).applyQuaternion(S.qc).add(S.c);
   const comOf = p => { const S = spine(p); return COM.clone().sub(CHE).multiplyScalar(k).applyQuaternion(S.qc).add(S.c); };
   const swing = (x, y, w) => { const o = x.clone().normalize().lerp(y.clone().normalize(), w), d = x.dot(y) / (x.length() * y.length()); if (d < .2) o.y -= Math.sin(Math.PI * w) * .75 * clamp((.2 - d) / .8); return o; };
-  const mix = (a, b, w) => { if (w <= 0) return a; if (w >= 1) return b; const v = (x, y) => x.clone().lerp(y, w), o = body(v(a.pel, b.pel), a.yaw + turnTo(b.yaw - a.yaw) * w, lerp(a.pitch, b.pitch, w), lerp(a.chest, b.chest, w), lerp(a.head, b.head, w), lerp(a.roll, b.roll, w));
+  const mix = (a, b, w) => { if (w <= 0) return a; if (w >= 1) return b; const v = (x, y) => x.clone().lerp(y, w), o = body(v(a.pel, b.pel), a.yaw + turnTo(b.yaw - a.yaw) * w, lerp(a.pitch, b.pitch, w), lerp(a.chest, b.chest, w), lerp(a.head, b.head, w), lerp(a.roll, b.roll, w), lerp(a.turn, b.turn, w));
     for (const i of [0, 1]) { const A = a.legs[i], B = b.legs[i], C = a.arms[i], D = b.arms[i]; o.legs.push({ F: v(A.F, B.F), A: v(A.A, B.A), td: swing(A.td, B.td, w), kp: v(A.kp, B.kp), up: v(A.up, B.up), web: lerp(A.web, B.web, w) }); o.arms.push({ W: v(C.W, D.W), hd: swing(C.hd, D.hd, w), ep: v(C.ep, D.ep), up: v(C.up, D.up) }); } return o; };
   const limbs = (o, p, w) => { const m = mix(o, { ...o, legs: p.legs, arms: p.arms }, w); return m; };
-  const eyeIn = { v: 0 };
+  const eyeIn = { v: 0, yaw: 0, up: 0 }, look = new T.Quaternion(), lookE = new T.Euler();
   function apply(p) {
     const S = spine(p), R = q => new T.Matrix4().makeRotationFromQuaternion(q); set(0, p.pel, R(S.q)); set(1, S.c, R(S.qc)); set(2, S.h, R(S.qh));
+    look.setFromEuler(lookE.set(-eyeIn.up, eyeIn.yaw, 0, 'YXZ'));
     SIDES.forEach((s, i) => {
       const L = p.legs[i], b = 3 + i * 7, H = hipOf(p, S, s), I = inv[s], F = L.F.clone(); let A = F.clone().add(L.A.clone().sub(L.F).setLength(a3 * k));
       const [K, A_, line, pole] = reach(H, A, a1 * k, a2 * k, L.kp, i); if (A_.distanceTo(A) > 1e-4) { const d = F.sub(A_); F.copy(A_).add(d.setLength(a3 * k)); } A = A_;
@@ -56,7 +57,7 @@ export function makeFrog({ geometry, skin, weight, joints, material, eye, scale:
       set(b, H, frame(K.clone().sub(H), n).multiply(I[0])); set(b + 1, K, frame(A.clone().sub(K), n).multiply(I[1])); set(b + 2, A, frame(td, up).multiply(I[2])); set(b + 3, F, frame(L.td, L.up).multiply(M.makeScale(lerp(.5, 1, L.web), 1, 1)).multiply(I[3]));
       const C = p.arms[i], Sh = shoOf(S, s), [E, W, l2, p2] = reach(Sh, C.W, b1 * k, b2 * k, C.ep, 2 + i), m = bend(p2, l2, s);
       set(b + 4, Sh, frame(E.clone().sub(Sh), m).multiply(I[4])); set(b + 5, E, frame(W.clone().sub(E), m).multiply(I[5])); set(b + 6, W, frame(C.hd, C.up).multiply(I[6]));
-      const e = eyes[i]; e.matrixWorld.copy(bones[2].matrixWorld).multiply(M.makeTranslation(J.eye.x * s - .012 * s * eyeIn.v - HEA.x, J.eye.y - HEA.y - .045 * eyeIn.v, J.eye.z - HEA.z)).scale(V(eye.size, eye.size, eye.size));
+      const e = eyes[i]; e.matrixWorld.copy(bones[2].matrixWorld).multiply(M.makeTranslation(J.eye.x * s - .012 * s * eyeIn.v - HEA.x, J.eye.y - HEA.y - .045 * eyeIn.v, J.eye.z - HEA.z)).multiply(M.makeRotationFromQuaternion(look)).scale(V(eye.size, eye.size, eye.size));
     });
   }
 
@@ -65,7 +66,7 @@ export function makeFrog({ geometry, skin, weight, joints, material, eye, scale:
   const plant = (v, pos, yaw, s, lift = 0) => { const q = yawed(flip(v, s).multiplyScalar(k), yaw).add(pos); q.y = ground(q.x, q.z) + v.y * k + lift; return q; };
   function sit(pos, yaw, o = {}) {                                                                   // o.feet: yaw, place and lift of each limb while stepping
     const low = o.low || 0, lean = o.lean || 0, pel = yawed(V(0, 0, -.335 + lean * .16).multiplyScalar(k), yaw).add(pos); pel.y = ground(pel.x, pel.z) + k * (.205 - .050 * low + .012 * (o.breath || 0));
-    const p = body(pel, yaw, lerp(17, 7, low) * deg + (o.pitch || 0), lerp(17, 9, low) * deg + .010 * (o.breath || 0), lerp(-13, -4, low) * deg + (o.look || 0), o.roll || 0);
+    const p = body(pel, yaw, lerp(17, 7, low) * deg + (o.pitch || 0), lerp(17, 9, low) * deg + .010 * (o.breath || 0), lerp(-13, -4, low) * deg + (o.look || 0), o.roll || 0, o.turn || 0);
     SIDES.forEach((s, i) => { const f = o.feet ? o.feet[i] : { pos, yaw, lift: 0 }, h = o.feet ? o.feet[2 + i] : { pos, yaw, lift: 0 }, F = plant(FEET.F, f.pos, f.yaw, s, f.lift), dir = yawed(flip(FEET.td, s), f.yaw), A = plant(FEET.A, f.pos, f.yaw, s, f.lift); const tip = F.clone().addScaledVector(dir, a4 * k * .8); dir.y = (ground(tip.x, tip.z) + .014 * k + f.lift * .4 - F.y) / (a4 * k * .8);
       p.legs.push({ F, A, td: dir, kp: yawed(flip(V(.58, .42, .70), s), yaw), up: UP.clone(), web: .78 });
       const W = plant(FEET.W, h.pos, h.yaw, s, h.lift), hd = yawed(flip(FEET.hd, s), h.yaw); hd.y = -.06 - h.lift * 3; p.arms.push({ W, hd, ep: yawed(flip(V(.86, .12, -.50), s), yaw), up: UP.clone() }); });
@@ -75,7 +76,7 @@ export function makeFrog({ geometry, skin, weight, joints, material, eye, scale:
   const ORDER = [.50, 0, .25, .75];                                                                  // foot, foot, hand, hand
   function stepping(w, u, n, o) {
     const at = x => ({ pos: w.p0.clone().lerp(w.p1, x), yaw: w.y0 + w.dy * x }), feet = ORDER.map((off, i) => { const c = u * n, j = Math.min(n - 1, Math.floor(c - off * .62 + 1e-6)), x = clamp((c - off * .62 - j) / .38), q = at(clamp((j + ease(0, 1, x)) / n)); return { ...q, lift: Math.sin(Math.PI * x) * (x > 0 && x < 1 && j >= 0 ? 1 : 0) * k * (i < 2 ? .075 : .10) }; }), b = at(ease(-.05, 1.05, u));
-    return sit(b.pos, b.yaw, { ...o, feet, roll: .035 * Math.sin(u * n * 2 * Math.PI), low: .25 });
+    return sit(b.pos, b.yaw, { ...o, feet, roll: .035 * Math.sin(u * n * 2 * Math.PI), low: Math.max(.25, o.low || 0) });
   }
 
   // ---- limb shapes used in the air and in the water, relative to the body
@@ -96,7 +97,7 @@ export function makeFrog({ geometry, skin, weight, joints, material, eye, scale:
   const blendShape = (a, b, w) => { const o = {}; for (const n in a) o[n] = n === 'h' || n === 'f' ? swing(a[n], b[n], w) : a[n].isVector3 ? a[n].clone().lerp(b[n], w) : lerp(a[n], b[n], w); return o; };
 
   // ---- state
-  const S = { home: V(), homeYaw: 0, pos: V(), yaw: 0, walk: null, leap: null, wet: 0, now: 0, throat: 0, lid: 0, under: false, pose: null };
+  const S = { home: V(), homeYaw: 0, pos: V(), yaw: 0, walk: null, leap: null, wet: 0, now: 0, throat: 0, lid: 0, under: false, pose: null, gaze: null, near: 0, low: 0, turn: 0, up: 0, stare: 0, calmAt: 0 };
   const walkTo = (p1, yaw, t0) => { const dy = turnTo(yaw - S.yaw), n = Math.max(1, Math.ceil(Math.abs(dy) / .50), Math.ceil(S.pos.distanceTo(p1) / (.35 * k))); S.walk = Math.abs(dy) < .04 && S.pos.distanceTo(p1) < .01 ? null : { p0: S.pos.clone(), p1: p1.clone(), y0: S.yaw, dy, t0, n, T: n * .34 }; return S.walk ? S.walk.T : 0; };
   const fly = (p, v, t) => p.clone().addScaledVector(v, t).add(V(0, -.5 * G * t * t, 0));
   const atCom = (com, yaw, pitch, chest, head, roll = 0) => { const p = body(V(), yaw, pitch, chest, head, roll); const off = comOf(p); p.pel.copy(com).sub(off); return p; };
@@ -153,7 +154,15 @@ export function makeFrog({ geometry, skin, weight, joints, material, eye, scale:
     get busy() { return !!S.leap; },
     dive(now, target, exit, done) { if (S.leap) return null; if (S.walk) { S.yaw = turnTo(S.walk.y0 + S.walk.dy * ease(-.05, 1.05, clamp((now - S.walk.t0) / S.walk.T))); S.walk = null; } S.settle = 0; S.leap = Object.assign(plan(now, target, exit), { done }); return S.leap; },
     at(now) { const P = S.leap; return P ? now - P.t0 : -1; },
+    // what he is looking at (a point in the world, or nothing) and how close it has come
+    watch(at, near) { S.gaze = at; S.near = at ? near : 0; },
     update(now, dt) {
+      { // eyes first, then the head, and if that is not enough he shuffles round on his feet: a frog has almost no neck
+        let yaw = 0, up = 0; const free = !S.leap && !S.settle; if (S.gaze && free) { const k2 = .45 * k, hx = S.pos.x + Math.sin(S.yaw) * k2, hz = S.pos.z + Math.cos(S.yaw) * k2, hy = S.home.y + .55 * k, dx = S.gaze.x - hx, dz = S.gaze.z - hz, d = Math.hypot(dx, dz); yaw = d < .06 ? 0 : turnTo(Math.atan2(dx, dz) - S.yaw); up = clamp(Math.atan2(S.gaze.y - hy, d + .15), -.5, .5); S.calmAt = now + 5; }
+        const big = Math.abs(yaw) > .74; S.stare = big && free && !S.walk ? S.stare + dt : 0; if (S.stare > .5) { S.stare = 0; const to = S.homeYaw + clamp(turnTo(S.yaw + clamp(yaw, -1.15, 1.15) - S.homeYaw), -.48, 1.30); if (Math.abs(turnTo(to - S.yaw)) > .25) walkTo(S.home, to, now); }
+        else if (!S.gaze && free && !S.walk && now > S.calmAt && Math.abs(turnTo(S.homeYaw - S.yaw)) > .1) walkTo(S.home, S.homeYaw, now);
+        const hy = clamp(yaw, -.40, .40), q = 1 - Math.exp(-dt * 6.5), e = 1 - Math.exp(-dt * 16); S.turn += (hy - S.turn) * q; S.up += (up * .55 - S.up) * q; eyeIn.yaw += (clamp(yaw - S.turn, -.32, .32) - eyeIn.yaw) * e; eyeIn.up += (clamp(up - S.up, -.20, .20) - eyeIn.up) * e; S.low += ((free ? S.near : 0) - S.low) * (1 - Math.exp(-dt * 5.5));
+      }
       S.now = now; const breath = Math.sin(now * 1.9), look = .05 * ease(.55, .95, Math.sin(now * .37)) + .02 * Math.sin(now * .8); let p; const P = S.leap, t = P ? now - P.t0 : 0;
       if (P) {
         p = S.walk && now < S.walkEnd ? stepping(S.walk, (now - S.walk.t0) / S.walk.T, S.walk.n, {}) : leaping(P, t, now);
@@ -164,8 +173,8 @@ export function makeFrog({ geometry, skin, weight, joints, material, eye, scale:
         if (t > P.end) { S.leap = null; S.pos.copy(S.home); S.yaw = P.yaw2; S.settle = now + .55; P.done && P.done(); }
       } else {
         if (S.settle && now > S.settle) { S.settle = 0; walkTo(S.home, S.homeYaw, now); }
-        if (S.walk) { const u = (now - S.walk.t0) / S.walk.T; if (u >= 1) { S.yaw = turnTo(S.walk.y0 + S.walk.dy); S.pos.copy(S.walk.p1); S.walk = null; } else p = stepping(S.walk, clamp(u), S.walk.n, { breath: breath * .3 }); }
-        if (!p) p = sit(S.pos, S.yaw, { breath, look, roll: .012 * Math.sin(now * .43) });
+        if (S.walk) { const u = (now - S.walk.t0) / S.walk.T; if (u >= 1) { S.yaw = turnTo(S.walk.y0 + S.walk.dy); S.pos.copy(S.walk.p1); S.walk = null; } else p = stepping(S.walk, clamp(u), S.walk.n, { breath: breath * .3, turn: S.turn, look: S.up, low: S.low }); }
+        if (!p) p = sit(S.pos, S.yaw, { breath: breath * (1 - .6 * S.low), look: look * (S.gaze ? .2 : 1) + S.up, turn: S.turn, low: S.low, lean: -.25 * S.low, roll: .012 * Math.sin(now * .43) });
       }
       // eyes sink in when he blinks, when he takes off and when he hits the water
       const b = now % 5.3, blink = b < .24 ? Math.sin(b / .24 * Math.PI) : 0, tuck = P ? Math.max(ease(P.push + .05, P.air, t) * (1 - ease(P.air + .05, P.air + .2, t)) * .7, ease(P.in - .10, P.in, t) * (1 - ease(P.in + .25, P.in + .5, t)), ease(P.down - .05, P.down + .02, t) * (1 - ease(P.down + .12, P.down + .3, t))) : 0;

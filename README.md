@@ -3,9 +3,12 @@
 My website: a clear pond with an inflatable 404 floating in it, drawn in real time in the browser.
 Live at https://arcjn.github.io. Any address that doesn't exist here shows the same pond, with a real 404 code.
 
-- **Click the frog** and he dives for the missing page.
-- **Click the moon** in the corner and night falls: the 404 lights up, the flowers close and the moon shows in the water. The sun brings the day back.
-- **Tap the water** to make rings. The fish notice.
+- **Move the pointer** and the frog follows it: eyes first, then head, then he shuffles round. Come close and he crouches.
+- **Press the frog** and he dives for the missing page.
+- **Push the 404.** Each digit floats, tilts, bumps its neighbours and drifts home.
+- **Hold still over the water** and food drops in. The koi gather and eat.
+- **Tap the water** to make rings. Each one plays a note, low on the left and high on the right, and the fish scatter.
+- **The corner icons** switch day and night, and turn the sound off. It stays silent until the first touch.
 
 Links straight to either version: [day](https://arcjn.github.io/#day), [night](https://arcjn.github.io/#night).
 The first version of this site, a flat cartoon, is kept at [/cartoon.html](https://arcjn.github.io/cartoon.html).
@@ -17,9 +20,11 @@ No build step and no outside requests. The only library is [three.js](https://th
 | File | What it does |
 | --- | --- |
 | `index.html`, `404.html` | The page. Both are the same file |
-| `assets/page.js`, `page.css` | Clicks and taps, and the day/night switch. There are no words on the picture |
+| `assets/page.js`, `page.css` | Mouse, touch and the corner icons. There are no words on the picture |
 | `assets/main.js` | The scene: lights, materials, water, animals, camera effects |
-| `assets/frog.js` | The frog's skeleton and how he jumps, swims and lands |
+| `assets/frog.js` | The frog's skeleton and how he looks around, jumps, swims and lands |
+| `assets/play.js` | The floating 404: pushing, bumping, drifting home |
+| `assets/sound.js` | Every sound, made from sine waves and noise. No recordings |
 | `assets/tex` | Pebbles, and the trees and sky the water mirrors |
 | `assets/models` | Frog, rocks, duck, turtle, log, dragonfly, koi and lotus |
 | `assets/day.jpg`, `night.jpg` | Shown while loading, and where 3D isn't available |

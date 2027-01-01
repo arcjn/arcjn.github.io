@@ -1,6 +1,7 @@
 // A clear pond with a 404 floating in it, by day and by night. Everything here runs in the browser.
 import * as T from './three.module.min.js';
-import { makeFrog } from './frog.js?v=5';
+import { makeFrog } from './frog.js?v=7';
+import { makeFloats } from './play.js?v=7';
 
 // ---------------------------------------------------------------------------
 // The numbers this scene is built to. Change them here and the scene follows.
@@ -155,7 +156,7 @@ export async function start(canvas, hooks = {}) {
 
   const [pc, pn, around, idx, buf] = await Promise.all([
     tex('pebbles_color.webp', 1), tex('pebbles_normal.webp'), tex('around.webp', 1),
-    fetch(HERE + 'models/life.json?v=5').then(r => r.json()), fetch(HERE + 'models/life.bin?v=5').then(r => r.arrayBuffer())]);
+    fetch(HERE + 'models/life.json?v=7').then(r => r.json()), fetch(HERE + 'models/life.bin?v=7').then(r => r.arrayBuffer())]);
   const model = (k, lin) => unpack(idx, buf, k, lin);
 
   const scene = new T.Scene(), glass = new T.Scene();           // solid things / see-through things
@@ -262,7 +263,7 @@ export async function start(canvas, hooks = {}) {
   const PADS = [[-1.72, 1.22, .34], [-2.36, 1.50, .37], [-1.28, .60, .29], [-1.98, .52, .33], [-2.72, .82, .36], [-1.58, -.10, .27], [-2.34, -.22, .31], [-3.06, .08, .34], [-3.48, .92, .36], [-1.98, -1.00, .26], [-2.84, -1.05, .31], [-1.42, -1.62, .22], [-3.66, -.80, .34], [-2.05, 2.62, .40],
     ...(small ? [[-.50 - .86, 3.16, .30], [.66 + .82, 3.34, .27], [-.80 - .86, 2.66, .24]] : []), [2.28, .92, .33], [2.72, .20, .37], [1.96, .22, .27], [2.20, -.50, .25], [3.20, -.42, .35], [3.34, .74, .37], [1.72, -.86, .19], [3.9, .1, .36],
     [-.70, -2.9, .26], [-1.30, -3.5, .31], [.34, -3.4, .24], [1.55, -3.0, .28], [2.2, -3.7, .34], [-2.45, -3.2, .34], [.9, -4.2, .31], [-.3, -4.9, .32], [3.2, -4.5, .38], [-3.7, -4.7, .42], [1.9, -5.8, .38], [-1.7, -6.0, .40], [.2, -6.9, .4], [-3.3, -7.2, .45], [3.4, -7.4, .45]];
-  const pads = PADS.map(([x, z, r], i) => { const m = add(padGeo(r, 50 + i), padMat, { at: [x, 0, z], rot: [0, i * 2.1, 0] }); m.scale.y = .5; m.position.y = .011; m.userData = { x, z, i }; return m; });
+  const pads = PADS.map(([x, z, r], i) => { const m = add(padGeo(r, 50 + i), padMat, { at: [x, 0, z], rot: [0, i * 2.1, 0] }); m.scale.y = .5; m.position.y = .011; m.userData = { x, z, i, r, bx: x, ox: 0, oz: 0 }; return m; });
 
   // ---- frog: a pond frog's skin, painted from three masks (back, pale lines, dark marks) and fine noise. Movement lives in frog.js
   const throat = { value: 0 }, lid = { value: 0 }, wetSkin = { value: 0 };
@@ -378,15 +379,15 @@ export async function start(canvas, hooks = {}) {
   // -------------------------------------------------------------------------
   // Water
   // -------------------------------------------------------------------------
-  const RINGS = 14, rings = Array.from({ length: RINGS }, () => new T.Vector4(0, 0, -99, 0)); let ringI = 0;
+  const RINGS = 18, rings = Array.from({ length: RINGS }, () => new T.Vector4(0, 0, -99, 0)); let ringI = 0;
   const ring = (x, z, a) => { rings[ringI].set(x, z, now, a); ringI = (ringI + 1) % RINGS; };
-  const srcs = Array.from({ length: 4 }, () => new T.Vector4(0, 0, 0, 1));
+  const srcs = Array.from({ length: 5 }, () => new T.Vector4(0, 0, 0, 1));
   const foam = new T.Vector4(0, 0, -99, 0), foam2 = new T.Vector4(0, 0, -99, 0);
   const W = { ...U, ...G, uRing: { value: rings }, uSrc: { value: srcs }, uDuck: { value: new T.Vector4(0, 0, 1, 0) }, uDuckV: { value: 0 }, uDeep: { value: C3(0, 0, 0) }, uFoam: { value: foam }, uFoam2: { value: foam2 }, uProj: { value: new T.Vector2(1, 1) }, uCalm: { value: 1 }, uFly: { value: V3(0, 9, 0) }, uFlyD: { value: new T.Vector3(0, 0, 0) } };
   const water = new T.Mesh(new T.PlaneGeometry(160, 130).rotateX(-Math.PI / 2).translate(0, 0, -59), new T.ShaderMaterial({ uniforms: W, depthTest: false, depthWrite: false,
     vertexShader: 'varying vec3 vP; varying float vZ; void main(){ vP = (modelMatrix * vec4(position, 1.)).xyz; vec4 m = viewMatrix * vec4(vP, 1.); vZ = -m.z; gl_Position = projectionMatrix * m; }',
     fragmentShader: SUN + `
-      uniform sampler2D uScene, uRefl; uniform mat4 uReflMat; uniform vec2 uRes, uProj; uniform float uT, uDuckV, uCalm; uniform vec4 uRing[${RINGS}], uSrc[4], uDuck, uFoam, uFoam2; float hf(vec2 p){ p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+      uniform sampler2D uScene, uRefl; uniform mat4 uReflMat; uniform vec2 uRes, uProj; uniform float uT, uDuckV, uCalm; uniform vec4 uRing[${RINGS}], uSrc[5], uDuck, uFoam, uFoam2; float hf(vec2 p){ p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
       float froth(vec2 p, vec4 f){ float t = uT - f.z; if (t < 0. || t > 1.9) return 0.; vec2 d = p - f.xy; float R = (.07 + .26 * (1. - exp(-t * 3.))) * sqrt(f.w), l = length(d) / R; if (l > 1.3) return 0.; float s = 0.; for (int k = 0; k < 2; k++) { vec2 q = p * (k == 0 ? 62. : 118.) + float(k) * 17.; vec2 c = floor(q), o = fract(q) - .5; float h = hf(c); vec2 j = (vec2(hf(c + 3.7), hf(c + 8.1)) - .5) * .5; float rad = .18 + .26 * hf(c + 5.3), e = length(o - j) / rad; s = max(s, step(h, (1.15 - l) * .95 * exp(-t * (1.1 + 1.6 * h))) * (smoothstep(1., .82, e) * (.35 + .65 * smoothstep(.45, .95, e)) + smoothstep(.45, .1, length(o - j - vec2(-.25, -.3) * rad) / rad) * .8)); } return s * f.w; } uniform vec3 uDeep, uSkyTop, uSkyHor, uFly, uFlyD, uFillCol; varying vec3 vP; varying float vZ;
       vec2 slope(vec2 p){
         vec2 g = vec2(0.); float t = uT;
@@ -394,7 +395,7 @@ export async function start(canvas, hooks = {}) {
         g += vec2(.97, -.24) * cos(dot(p, vec2(.97, -.24)) * 23. - t * 2.7 + sin(p.y * 5.)) * .0080; g += vec2(.2, .98) * cos(dot(p, vec2(.2, .98)) * 37. + t * 3.3) * .0055; g *= uCalm * (.65 + .35 * sin(p.x * .9 + p.y * .7 + t * .2));
         for (int i = 0; i < ${RINGS}; i++) { vec4 r = uRing[i]; float age = t - r.z; if (age < 0. || age > 4. || r.w <= 0.) continue; vec2 d = p - r.xy; float l = length(d) + 1e-4, front = age * .34, e = (l - front) / .085;
           g += d / l * cos((l - front) * 78.) * exp(-e * e) * r.w * (1. - smoothstep(.12, ${SPEC.ringReach.toFixed(2)}, l)); }                      // rings are gone within a metre
-        for (int i = 0; i < 4; i++) { vec4 s = uSrc[i]; vec2 d = p - s.xy; float l = length(d) + 1e-4; g += d / l * cos((l - s.w) * 62. - t * 4.6) * s.z * exp(-max(l - s.w, 0.) / .16) * step(s.w * .8, l); }
+        for (int i = 0; i < 5; i++) { vec4 s = uSrc[i]; vec2 d = p - s.xy; float l = length(d) + 1e-4; g += d / l * cos((l - s.w) * 62. - t * 4.6) * s.z * exp(-max(l - s.w, 0.) / .16) * step(s.w * .8, l); }
         vec2 f = uDuck.zw, d = p - uDuck.xy; float back = -dot(d, f), side = d.x * f.y - d.y * f.x, arm = abs(side) - max(back, 0.) * ${Math.tan(SPEC.wakeAngle / 2 * Math.PI / 180).toFixed(5)} - .035;   // a 40 degree V
         float w = .028 + back * .045, fade = smoothstep(-.02, .12, back) * exp(-back / 1.6) * uDuckV; vec2 out_ = vec2(f.y, -f.x) * sign(side);
         g += out_ * cos(arm / w * 2.2) * exp(-arm * arm / (w * w)) * .20 * fade; g += -f * cos(back * 58. - t * 3.) * .030 * fade * smoothstep(.02, -.05, arm);
@@ -518,7 +519,8 @@ export async function start(canvas, hooks = {}) {
     lotus.position.x = lotusAt.x = lerp(-.66, -1.16, kw); lotus.position.z = lotusAt.z = lerp(1.02, 1.16, kw); stem.position.x = lotusAt.x; stem.position.z = lotusAt.z; logG.position.set(lerp(1.62, 2.72, kw), -.012, lerp(-2.1, -1.42, kw)); floats.scale.setScalar(lerp(.92, 1.16, kw)); moonAt.x = lerp(.16, .325, kw);
     perch.position.set(lerp(1.06, 1.72, kw), lerp(.0, .0, kw), lerp(2.02, 2.30, kw)); perch.rotation.y = .10; perch.scale.setScalar(lerp(.86, 1, kw)); scene.updateMatrixWorld(true);
     { const fx = perch.position.x - .44 * perch.scale.x, fz = perch.position.z + .03, moved = Math.hypot(frogAt.x - fx, frogAt.z - fz) > 1e-4; frogAt.set(fx, rockAt(fx, fz), fz); if (!rig || moved) buildRig(); }
-    const sh = lerp(.86, 0, kw); pads.forEach(q => { const d = q.userData; q.position.x = d.x + (d.z > -2 ? (d.x < 0 ? sh : -sh * .95) : 0); }); lilies.forEach(q => { const d = q.userData; q.position.x = d.x + (d.z > -2 ? (d.x < 0 ? sh : -sh * .95) : 0); });
+    const sh = lerp(.86, 0, kw); pads.forEach(q => { const d = q.userData; q.position.x = d.bx = d.x + (d.z > -2 ? (d.x < 0 ? sh : -sh * .95) : 0); d.ox = d.oz = 0; }); lilies.forEach(q => { const d = q.userData; q.position.x = d.bx = d.x + (d.z > -2 ? (d.x < 0 ? sh : -sh * .95) : 0); d.pad = pads.reduce((a, p) => Math.hypot(p.position.x - d.bx, p.userData.z - d.z) < Math.hypot(a.position.x - d.bx, a.userData.z - d.z) ? p : a); });
+    afloat.fit(floats.scale.x, { x: lerp(1.15, 2.05, kw), z0: -1.05, z1: 1.1 }, [[lotusAt.x, lotusAt.z, .07], [1.85, .95, .20]], pads);
     goboDone = false; setTime(day);
   }
 
@@ -534,23 +536,38 @@ export async function start(canvas, hooks = {}) {
   // -------------------------------------------------------------------------
   // Behaviour
   // -------------------------------------------------------------------------
+  const hear = (name, v, x) => { if (hooks.sound) hooks.sound(name, v, x); }; let dragOn = false; const afloat = makeFloats({ digits, group: floats, home: [-.785, 0, .785], ring: (x, z, a) => ring(x, z, a), sound: hear });
   let now = 0; const B = rng(1234), br = (a, b) => a + (b - a) * B();
+  const FOOD = 44, food = [], crumbG = new T.IcosahedronGeometry(1, 1), crumbs = new T.InstancedMesh(crumbG, std({ roughness: .75 }, { env: .3, color: 'diffuseColor.rgb *= .7 + .6 * n3(vL * 2.3 + vW * 40.);' }), FOOD); crumbs.count = 0; crumbs.castShadow = true; crumbs.frustumCulled = false; scene.add(crumbs); for (let i = 0; i < FOOD; i++) crumbs.setColorAt(i, [C3(.52, .27, .07), C3(.44, .19, .05), C3(.58, .36, .12)][i % 3]);
+  const EMERGE = ROCKS.filter(([, , y, , q]) => y + q * .66 > -.05).map(([, x, , z, q]) => [x, z, q * .80]);
+  const openWater = (x, z) => !(x > perch.position.x - .98 * perch.scale.x && Math.abs(z - perch.position.z) < .50 * perch.scale.x) && z > -4 && z < 3.1 && !EMERGE.some(([a, b, q]) => Math.hypot(x - a, z - b) < q) && !pads.some(p => Math.hypot(x - p.position.x, z - p.position.z) < p.userData.r * .95) && afloat.clear(x, z, .03);
+  function dropFood(x, z) { if (food.length >= FOOD) return false; for (let i = 0; i < 7; i++) { const a = B() * 6.283, q = Math.sqrt(B()) * (.10 + .03 * i), fx = x + Math.cos(a) * q, fz = z + Math.sin(a) * q; if (openWater(fx, fz)) { food.push({ x: fx, z: fz, y: br(.34, .46), vy: 0, vx: br(-.1, .1), vz: br(-.1, .1), t: now, wet: 0, r: br(.0160, .0225), spin: B() * 6 }); return true; } } return false; }
+  const FM = new T.Matrix4(), FQ = new T.Quaternion(), FE = new T.Euler(); let fedAt = -99, fedX = 0, fedZ = 0;
+  function moveFood(dt) {
+    for (let i = food.length; i--;) { const c = food[i]; if (!c.wet) { c.vy -= 9.81 * dt; c.y += c.vy * dt; c.x += c.vx * dt; c.z += c.vz * dt; if (c.y < .006) { c.wet = now; c.y = .006; c.vx *= .25; c.vz *= .25; ring(c.x, c.z, .045); hear('pellet', 1, c.x); } } else { c.vx *= Math.exp(-dt * 1.6); c.vz *= Math.exp(-dt * 1.6); c.x += c.vx * dt; c.z += c.vz * dt; const age = now - c.wet; c.y = age < 24 ? .005 + .003 * Math.sin(now * 2.6 + c.spin * 5) - .010 * Math.exp(-age * 5) * Math.cos(age * 16) : c.y - dt * .05; if (c.y < -.5) { food.splice(i, 1); continue; } } }
+    food.forEach((c, i) => crumbs.setMatrixAt(i, FM.compose(V3(c.x, c.y, c.z), FQ.setFromEuler(FE.set(c.spin, c.spin * 2 + (c.wet ? 0 : now * 5), 0)), V3(c.r, c.r * .8, c.r)))); crumbs.count = food.length; crumbs.instanceMatrix.needsUpdate = true;
+  }
   const school = { x: 0, z: 1.75, tx: .2, tz: 1.7, next: 0 };
-  const fish = Array.from({ length: NF }, (_, i) => ({ x: br(-.8, .8), z: br(1.2, 2.2), y: -lerp(...SPEC.fishDepth, (i + .5) / NF), base: lerp(...SPEC.fishDepth, (i + .5) / NF), yaw: br(0, 6.3), rate: 0, v: 0, amp: .1, ph: br(0, 9), st: 'glide', end: br(.2, 1.5), ox: br(-.55, .55), oz: br(-.35, .35), len: br(.36, .47), tone: i === 5 ? .95 : B() * .8, flash: 0, roll: 0, rise: 0, bend: 0 }));
+  const fish = Array.from({ length: NF }, (_, i) => ({ x: br(-.8, .8), z: br(1.2, 2.2), y: -lerp(...SPEC.fishDepth, (i + .5) / NF), base: lerp(...SPEC.fishDepth, (i + .5) / NF), yaw: br(0, 6.3), rate: 0, v: 0, amp: .1, ph: br(0, 9), st: 'glide', end: br(.2, 1.5), ox: br(-.55, .55), oz: br(-.35, .35), len: br(.36, .47), tone: i === 5 ? .95 : B() * .8, flash: 0, roll: 0, rise: 0, bend: 0, up: 0, chew: 0, think: 0, food: null }));
   let riseAt = 5.5, scare = -9, scareX = 0, scareZ = 0;
   function swimFish(dt) {
     if (now > school.next) { school.tx = br(-.75, .55) * sx; school.tz = br(1.25, 2.15); school.next = now + br(5, 10); } school.x += (school.tx - school.x) * dt * .35; school.z += (school.tz - school.z) * dt * .35;
     if (now > riseAt) { const f = fish[B() * NF | 0]; if (!f.rise) { f.rise = now; f.hit = false; } riseAt = now + br(9, 16); }
+    const pick = food.some(c => c.wet && c.y > -.03); if (now - fedAt < 5 && !pick) { school.tx = fedX; school.tz = clamp(fedZ, -1.6, 2.3); school.next = Math.max(school.next, now + 2); }
     fish.forEach((f, i) => {
+      // hungry: take the nearest crumb nobody closer is after
+      if (pick && now - scare > 1.3) { if (!f.food || !food.includes(f.food) || now > f.think) { f.think = now + br(.3, .6); let best = null, bd = 9; for (const c of food) if (c.wet && c.y > -.03) { const d = Math.hypot(c.x - f.x, c.z - f.z) + (fish.some(o => o !== f && o.food === c) ? .55 : 0); if (d < bd) { bd = d; best = c; } } f.food = bd < 4.5 ? best : null; } } else f.food = null;
       if (now > f.end) { const r = B(); if (f.st === 'flick') { f.st = 'glide'; f.end = now + br(.9, 2.6); } else if (f.st === 'glide') { f.st = r < .5 ? 'pause' : 'flick'; f.end = now + (f.st === 'pause' ? br(.7, 2.8) : br(.35, .8)); } else { f.st = 'flick'; f.end = now + br(.35, .85); } if (f.st === 'flick') { f.ox = clamp(f.ox + br(-.3, .3), -.75, .75); f.oz = clamp(f.oz + br(-.2, .2), -.42, .42); } }
-      const spook = now - scare < 1.3, dx = spook ? f.x - scareX : school.x + f.ox * sx - f.x, dz = spook ? f.z - scareZ : school.z + f.oz - f.z, want = Math.atan2(dx, dz); let dy = ((want - f.yaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
-      const far = Math.hypot(dx, dz), flick = f.st === 'flick' || spook, tr = clamp(dy * (flick ? 2.6 : .7), -3.1, 3.1) * (far < .12 && !spook ? .2 : 1); f.rate += (tr - f.rate) * Math.min(1, dt * 7); f.yaw += f.rate * dt;
-      const tv = spook ? 1.1 : flick ? .46 : f.st === 'pause' ? .012 : 0; f.v += (tv - f.v) * Math.min(1, dt * (flick ? 5 : f.st === 'pause' ? 2.2 : .75)); const ta = flick ? 1 : f.st === 'pause' ? .10 : .20; f.amp += (ta - f.amp) * Math.min(1, dt * 6); f.ph += dt * (flick ? 19 : 3.2 + f.v * 9);
-      f.x += Math.sin(f.yaw) * f.v * dt; f.z += Math.cos(f.yaw) * f.v * dt; f.z = clamp(f.z, .2, 2.75); f.bend += (-f.rate * .5 - f.bend) * Math.min(1, dt * 8);
+      const spook = now - scare < 1.3, dx = spook ? f.x - scareX : school.x + f.ox * sx - f.x, dz = spook ? f.z - scareZ : school.z + f.oz - f.z, eat = !spook && f.food, mx = f.x + Math.sin(f.yaw) * f.len * .46, mz = f.z + Math.cos(f.yaw) * f.len * .46, ed = eat ? Math.hypot(eat.x - mx, eat.z - mz) : 9, want = eat ? Math.atan2(eat.x - f.x, eat.z - f.z) : Math.atan2(dx, dz); let dy = ((want - f.yaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+      const far = Math.hypot(dx, dz), flick = f.st === 'flick' || spook || (eat && ed > .30), tr = eat ? clamp(dy * 4.2, -3.6, 3.6) : clamp(dy * (flick ? 2.6 : .7), -3.1, 3.1) * (far < .12 && !spook ? .2 : 1); f.rate += (tr - f.rate) * Math.min(1, dt * 7); f.yaw += f.rate * dt;
+      const tv = spook ? 1.1 : eat ? (now < f.chew ? .03 : Math.max(.10, Math.min(.80, ed * 1.5)) * Math.max(.16, Math.cos(dy))) : flick ? .46 : f.st === 'pause' ? .012 : 0; f.v += (tv - f.v) * Math.min(1, dt * (flick || eat ? 5 : f.st === 'pause' ? 2.2 : .75)); const ta = flick ? 1 : f.st === 'pause' ? .10 : .20; f.amp += (ta - f.amp) * Math.min(1, dt * 6); f.ph += dt * (flick ? 19 : 3.2 + f.v * 9);
+      f.x += Math.sin(f.yaw) * f.v * dt; f.z += Math.cos(f.yaw) * f.v * dt; f.z = clamp(f.z, -2.6, 2.75); for (const [a, b, q] of EMERGE) { const ex = f.x - a, ez = f.z - b, l = Math.hypot(ex, ez), o = q + .07 - l; if (o > 0) { f.x += ex / l * o; f.z += ez / l * o; } } for (let j = 0; j < i; j++) { const g = fish[j], ex = f.x - g.x, ez = f.z - g.z, l = Math.hypot(ex, ez) + 1e-5, o = .15 - l; if (o > 0) { const q = o / l * Math.min(.5, dt * 5); f.x += ex * q; f.z += ez * q; g.x -= ex * q; g.z -= ez * q; } } f.bend += (-f.rate * .5 - f.bend) * Math.min(1, dt * 8);
       let y = -clamp(f.base + .035 * Math.sin(now * .31 + i * 2.1), ...SPEC.fishDepth);
-      if (f.rise) { const a = now - f.rise; y = lerp(y, -.018, ease(0, 1.5, a) * (1 - ease(1.75, 3.3, a))); if (a > 1.5 && !f.hit) { f.hit = true; ring(f.x + Math.sin(f.yaw) * f.len * .4, f.z + Math.cos(f.yaw) * f.len * .4, .17); } if (a > 3.3) f.rise = 0; } f.y = y;
+      if (f.rise) { const a = now - f.rise; y = lerp(y, -.018, ease(0, 1.5, a) * (1 - ease(1.75, 3.3, a))); if (a > 1.5 && !f.hit) { f.hit = true; ring(f.x + Math.sin(f.yaw) * f.len * .4, f.z + Math.cos(f.yaw) * f.len * .4, .17); } if (a > 3.3) f.rise = 0; }
+      f.up += ((eat && ed < .55 ? 1 : 0) - f.up) * Math.min(1, dt * (eat ? 4.5 : 1.8)); y = lerp(y, -.030, f.up); f.y = y;
+      if (eat && ed < .055 && f.up > .72 && now > f.chew) { food.splice(food.indexOf(eat), 1); f.food = null; f.chew = now + br(.45, 1.1); ring(eat.x, eat.z, .085); hear('nibble', 1, eat.x); fedAt = now; fedX = eat.x; fedZ = eat.z; }
       const turning = ease(1.15, 2.1, Math.abs(f.rate)); f.flash += (turning - f.flash) * Math.min(1, dt * (turning > f.flash ? 16 : 5)); f.roll += (clamp(f.rate * .34, -.75, .75) - f.roll) * Math.min(1, dt * 7);
-      EU.set(f.rise ? -.32 * (1 - ease(1.6, 2.4, now - f.rise)) * ease(0, .5, now - f.rise) : 0, f.yaw, -f.roll, 'YXZ'); M4.compose(V3(f.x, f.y, f.z), Q4.setFromEuler(EU), V3(f.len * 1.55, f.len * 1.05, f.len)); fishMesh.setMatrixAt(i, M4); swim.setXYZW(i, f.ph, f.amp, f.bend, 0); look.setXY(i, f.flash, f.tone);
+      EU.set(-.26 * f.up * (eat ? 1 : .2) + (f.rise ? -.32 * (1 - ease(1.6, 2.4, now - f.rise)) * ease(0, .5, now - f.rise) : 0), f.yaw, -f.roll, 'YXZ'); M4.compose(V3(f.x, f.y, f.z), Q4.setFromEuler(EU), V3(f.len * 1.55, f.len * 1.05, f.len)); fishMesh.setMatrixAt(i, M4); swim.setXYZW(i, f.ph, f.amp, f.bend, 0); look.setXY(i, f.flash, f.tone);
     }); EU.order = 'XYZ'; fishMesh.instanceMatrix.needsUpdate = swim.needsUpdate = look.needsUpdate = true;
   }
   const dk = { a: 4.40, x: 0, z: 0, yaw: 0 }, DA = 5.2;
@@ -570,7 +587,7 @@ export async function start(canvas, hooks = {}) {
   let dropN = 0, lastDrip = 0; const ringlets = [];
   const spawn = (x, y, z, vx, vy, vz, size) => { const i = dropN = (dropN + 1) % DROPS; sprayA.setXYZW(i, x, y, z, now); sprayB.setXYZW(i, vx, vy, vz, size); sprayA.needsUpdate = sprayB.needsUpdate = true; };
   function splashAt(x, z, a, yaw) {
-    const fx = Math.sin(yaw), fz = Math.cos(yaw); ring(x, z, .40 * a); if (a > .5) ring(x + fx * .05, z + fz * .05, .26 * a); if (a > .9) { scare = now; scareX = x; scareZ = z; }
+    if (a > .9 || a > .58) hear('splash', a, x); const fx = Math.sin(yaw), fz = Math.cos(yaw); ring(x, z, .40 * a); if (a > .5) ring(x + fx * .05, z + fz * .05, .26 * a); if (a > .9) { scare = now; scareX = x; scareZ = z; }
     for (let i = 0, n = Math.round(96 * a); i < n; i++) { const t = B() * 6.2832, q = B(), up = (.5 + 2.1 * q * q) * Math.sqrt(a), out = (.18 + .62 * B()) * a; spawn(x + Math.cos(t) * .06, .005, z + Math.sin(t) * .06, Math.cos(t) * out + fx * .35 * a, up, Math.sin(t) * out + fz * .35 * a, .0036 + .0095 * B() ** 3 * a); }
     for (let i = 0, n = Math.round(46 * a); i < n; i++) { const d = B(); spawn(x + fx * d * .24 + br(-.06, .06), -.04 - d * .26 - .05 * B(), z + fz * d * .24 + br(-.06, .06), br(-.05, .05) + fx * .10 * (1 - d), .10 + .16 * B(), br(-.05, .05) + fz * .10, -(.0030 + .0070 * B() ** 2)); }
     crown.value.set(x, z, now, a); (a > .9 ? foam : foam2).set(x, z, now, a > .9 ? 1 : a * .8); for (let i = 0; i < 4; i++) ringlets.push([now + .28 + .30 * B(), x + br(-.34, .34), z + br(-.26, .26), .05]);
@@ -582,13 +599,38 @@ export async function start(canvas, hooks = {}) {
   function moveDrop() {
     arch.rotation.set(.012 * Math.sin(now * .9), .02 * Math.sin(now * .6), .016 * Math.sin(now * 1.1)); perch.updateMatrixWorld(true); tipW.copy(TIP).applyMatrix4(arch.matrixWorld);
     const a = now % DROP, grow = ease(0, 5.2, a), R0 = .040 * perch.scale.x; if (a < 5.6) { const r0 = R0 * (.30 + .70 * grow); dropU.uC.value.set(tipW.x, tipW.y - r0 * 2.1, tipW.z); dropU.uR.value = r0; dropU.uNeck.value = 1; drop.visible = true; dropU.hit = false; }
-    else { const t = a - 5.6, y = tipW.y - R0 * 2.1 - 3.6 * t * t; drop.visible = y > -.01; dropU.uC.value.set(tipW.x, y, tipW.z); dropU.uR.value = R0 * .92; dropU.uNeck.value = Math.max(0, .5 - t * 5); if (y < .01 && !dropU.hit) { dropU.hit = true; ring(tipW.x, tipW.z, .26); } }
+    else { const t = a - 5.6, y = tipW.y - R0 * 2.1 - 3.6 * t * t; drop.visible = y > -.01; dropU.uC.value.set(tipW.x, y, tipW.z); dropU.uR.value = R0 * .92; dropU.uNeck.value = Math.max(0, .5 - t * 5); if (y < .01 && !dropU.hit) { dropU.hit = true; ring(tipW.x, tipW.z, .26); hear('drop', 1, tipW.x); } }
   }
+  // One pointer, three things to do with it: press the frog, hold a float, or hold still over the water and feed the fish
+  const ray = new T.Raycaster(), ground = new T.Plane(V3(0, 1, 0), 0), hit = V3(), held = new T.Plane(V3(0, 1, 0), 0), NDC = new T.Vector2();
+  const hand = { x: 0, y: 0, here: false, mouse: false, seen: -99, down: null, t0: 0, sx: 0, sy: 0, feed: 0, over: '' };
+  const aimAt = (x, y) => ray.setFromCamera(NDC.set(x, y), cam), onWater = () => ray.ray.intersectPlane(ground, hit) && hit.z > -14 && hit.z < 4;
+  const frogFar = () => { const p = rig.state.pose, k = FK * perch.scale.x; return ray.ray.distanceToPoint(p.pel.clone().addScaledVector(V3(Math.sin(p.yaw), 0, Math.cos(p.yaw)), .34 * k).add(V3(0, .12 * k, 0))) / k; };
+  const onFrog = loose => { if (rig.busy) return false; const p = rig.state.pose, k = FK * perch.scale.x, f = V3(Math.sin(p.yaw), 0, Math.cos(p.yaw)); return [[.0, .05, .50], [.34, .12, .42], [.62, .22, .36]].some(([z, y, q]) => ray.ray.distanceToPoint(p.pel.clone().addScaledVector(f, z * k).add(V3(0, y * k, 0))) < q * k * loose); };
+  const onFloat = () => { const h = ray.intersectObjects(digits, true)[0]; if (!h) return null; if (h.point.y < 0 && !onWater()) return null; return { k: digits.findIndex(g => { let o = h.object; while (o && o !== g) o = o.parent; return o === g; }), p: h.point }; };
+  function press(x, y, loose) {
+    hand.x = hand.sx = x; hand.y = hand.sy = y; hand.here = true; hand.seen = now; hand.t0 = now; hand.feed = 0; aimAt(x, y); if (onFrog(loose)) { hand.down = 'frog'; return 'frog'; }
+    const f = onFloat(); if (f) { hand.down = 'float'; held.constant = -clamp(f.p.y, 0, .42); ray.ray.intersectPlane(held, hit); hand.gx = hit.x; hand.gz = hit.z; hand.k = f.k; hand.ax = f.p.x; hand.az = clamp(f.p.z, afloat.bodies[f.k].z - .1, afloat.bodies[f.k].z + .1); hand.pulled = false; return 'float'; }
+    if (!onWater()) { hand.down = null; return ''; } hand.down = 'water'; ring(hit.x, hit.z, .16); return 'water';
+  }
+  function release() {
+    if (hand.down === 'float') { if (hand.pulled) afloat.release(now); else afloat.dunk(hand.k, now); }
+    else if (hand.down === 'water' && !hand.feed) { aimAt(hand.x, hand.y); if (onWater()) { ring(hit.x, hit.z, .30); scare = now; scareX = hit.x; scareZ = hit.z; hear('tap', 1, hit.x); } }
+    hand.down = null; if (!hand.mouse) hand.here = false;
+  }
+  function handle() {                                                                                // once a frame
+    if (calm) return; const active = hand.here || now - hand.seen < 3.5; if (active) aimAt(hand.x, hand.y);
+    if (hand.down === 'float') { if (!hand.pulled && Math.hypot(hand.x - hand.sx, hand.y - hand.sy) > .012) { hand.pulled = true; afloat.grab(hand.k, hand.ax, hand.az); } if (hand.pulled && ray.ray.intersectPlane(held, hit)) { const far = Math.hypot(hit.x - cam.position.x, hit.z - cam.position.z); if (far < 12) afloat.drag(hand.ax + hit.x - hand.gx, hand.az + hit.z - hand.gz); } }
+    if (hand.down === 'water' && now - hand.t0 > .34 && now > hand.feed && onWater()) { hand.feed = now + .15; fedAt = now; fedX = hit.x; fedZ = hit.z; dropFood(hit.x, hit.z); }
+    if (!active) rig.watch(null, 0); else { const d = frogFar(), see = onWater() && hit.z > -6 ? V3(hit.x, clamp((2.2 - hit.z) * .10, 0, .5), Math.max(hit.z, -2.5)) : V3(hit.x * .5, .5, -2.5); rig.watch(hand.down === 'float' ? V3(afloat.bodies[hand.k].x, .3, afloat.bodies[hand.k].z) : see, 1 - ease(.55, 1.7, d)); }
+    if (hand.mouse) { const over = hand.down === 'float' ? 'grabbing' : !hand.here ? '' : onFrog(1) ? 'pointer' : hand.down ? '' : onFloat() ? 'grab' : ''; if (over !== hand.over) canvas.style.cursor = hand.over = over; }
+  }
+
   function step(dt) {
-    now += dt; U.uT.value = now; swimFish(dt); moveDuck(dt); moveDragonfly(dt); moveFrog(dt); moveDrop();
+    now += dt; U.uT.value = now; handle(); moveFood(dt); swimFish(dt); moveDuck(dt); moveDragonfly(dt); moveFrog(dt); moveDrop();
     pads.forEach(p => { const { x, z, i } = p.userData; p.position.y = .011 + .0015 * Math.sin(now * 1.2 + i * 2); p.rotation.x = .007 * Math.sin(now * .9 + i); p.rotation.z = .007 * Math.cos(now * .8 + i * 1.7); });
-    srcs[0].set(-.28 * floats.scale.x, floats.position.z, .010, .20); srcs[1].set(dk.x, dk.z, .030, .10); srcs[2].set(.50 * floats.scale.x, floats.position.z, .010, .20); srcs[3].set(lotusAt.x, lotusAt.z, .014, .012);
-    digits.forEach((g, k) => { g.position.y = .010 * Math.sin(now * (1.15 + k * .13) + k * 2.1); g.rotation.z = .022 * Math.sin(now * .8 + k * 1.9); g.rotation.x = -.05 + .020 * Math.sin(now * .7 + k); });
+    srcs[1].set(dk.x, dk.z, .030, .10); srcs[3].set(lotusAt.x, lotusAt.z, .014, .012);
+    afloat.step(now, dt); lilies.forEach(q => { const d = q.userData; q.position.x = d.bx + d.pad.userData.ox; q.position.z = d.z + d.pad.userData.oz; }); afloat.bodies.forEach((b, k) => { const v = Math.hypot(b.vx, b.vz); srcs[[0, 2, 4][k]].set(b.x, b.z, .010 + .022 * Math.min(1, v), .17); glows[k].position.set(b.x - (k - 1) * .785 * floats.scale.x, 0, b.z - floats.position.z); }); { const v = afloat.speed(); if (v > .04 || dragOn) { dragOn = v > .04; hear('drag', v); } }
     swarm.value.set(-1.75 * sx, .46, -.55); turtle.rotation.x = -.14 + .006 * Math.sin(now * .8);
     if (day < .99) { const n = Math.sin(now * 31) * Math.sin(now * 17.3); flick[2] = (now % 11) < .32 ? clamp(.55 + .36 * Math.sign(n), .15, 1) : 1; setGlow(); }
   }
@@ -649,12 +691,12 @@ export async function start(canvas, hooks = {}) {
     if (++count > 20 && ms < 400) { if (skip) skip--; else slow = slow ? lerp(slow, ms, .1) : ms; } if (count > 20 && count % 30 === 0) tune();
   };
   if (!calm && !qs.has('still')) raf = requestAnimationFrame(t => { last = t; tick(t); });
-  const ray = new T.Raycaster(), ground = new T.Plane(V3(0, 1, 0), 0), hit = V3();
   return {
     setDay(d) { target = d ? 1 : 0; if (calm || qs.has('still')) { setTime(target); draw(true); } },
-    pointer(nx, ny) { par.tx = nx; par.ty = ny; },
     tap(nx, ny) { ray.setFromCamera(new T.Vector2(nx, ny), cam); if (!ray.ray.intersectPlane(ground, hit) || hit.z < -14 || hit.z > 4) return false; ring(hit.x, hit.z, .3); scare = now; scareX = hit.x; scareZ = hit.z; if (calm) draw(true); return true; },
-    onFrog(nx, ny, loose = 1) { if (rig.busy) return false; ray.setFromCamera(new T.Vector2(nx, ny), cam); const p = rig.state.pose, k = FK * perch.scale.x, f = V3(Math.sin(p.yaw), 0, Math.cos(p.yaw)); return [[.0, .05, .50], [.34, .12, .42], [.62, .22, .36]].some(([z, y, r]) => ray.ray.distanceToPoint(p.pel.clone().addScaledVector(f, z * k).add(V3(0, y * k, 0))) < r * k * loose); },
+    press(nx, ny, loose = 1, mouse = true) { hand.mouse = mouse; const what = press(nx, ny, loose); if (what === 'frog') this.dive(); else if (calm && what === 'water') { hand.feed = 1; this.tap(nx, ny); } return what; },
+    move(nx, ny, mouse = true) { hand.x = nx; hand.y = ny; hand.here = true; hand.seen = now; hand.mouse = mouse; if (mouse) { par.tx = nx; par.ty = ny; } },
+    release() { release(); }, leave() { hand.here = false; }, hand, afloat, food, fish,
     dive() { if (rig.busy) return false; if (calm) { hooks.found && hooks.found(); return true; } const q = perch.scale.x * lerp(.84, 1, kw); rig.dive(now, V3(frogAt.x - br(1.22, 1.34) * q, 0, frogAt.z - br(.12, .30)), V3(frogAt.x - .68 * q, 0, frogAt.z - br(.16, .26)), () => hooks.found && hooks.found()); return true; },
     advance(sec) { for (let i = 0, n = Math.round(sec * 60); i < n; i++) step(1 / 60); draw(true); }, get busy() { return rig.busy; }, rig: () => rig, info: () => ({ quality, size, calls: renderer.info.render.calls, ms: slow, gpu, timer: !!timer, fly: fly.position.toArray(), duck: dk.x, day }), spec: SPEC
   };
