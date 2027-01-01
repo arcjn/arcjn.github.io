@@ -1,7 +1,7 @@
 // A clear pond with a 404 floating in it, by day and by night. Everything here runs in the browser.
 import * as T from './three.module.min.js';
-import { makeFrog } from './frog.js?v=7';
-import { makeFloats } from './play.js?v=7';
+import { makeFrog } from './frog.js?v=8';
+import { makeFloats } from './play.js?v=8';
 
 // ---------------------------------------------------------------------------
 // The numbers this scene is built to. Change them here and the scene follows.
@@ -156,7 +156,7 @@ export async function start(canvas, hooks = {}) {
 
   const [pc, pn, around, idx, buf] = await Promise.all([
     tex('pebbles_color.webp', 1), tex('pebbles_normal.webp'), tex('around.webp', 1),
-    fetch(HERE + 'models/life.json?v=7').then(r => r.json()), fetch(HERE + 'models/life.bin?v=7').then(r => r.arrayBuffer())]);
+    fetch(HERE + 'models/life.json?v=8').then(r => r.json()), fetch(HERE + 'models/life.bin?v=8').then(r => r.arrayBuffer())]);
   const model = (k, lin) => unpack(idx, buf, k, lin);
 
   const scene = new T.Scene(), glass = new T.Scene();           // solid things / see-through things
@@ -611,11 +611,11 @@ export async function start(canvas, hooks = {}) {
   function press(x, y, loose) {
     hand.x = hand.sx = x; hand.y = hand.sy = y; hand.here = true; hand.seen = now; hand.t0 = now; hand.feed = 0; aimAt(x, y); if (onFrog(loose)) { hand.down = 'frog'; return 'frog'; }
     const f = onFloat(); if (f) { hand.down = 'float'; held.constant = -clamp(f.p.y, 0, .42); ray.ray.intersectPlane(held, hit); hand.gx = hit.x; hand.gz = hit.z; hand.k = f.k; hand.ax = f.p.x; hand.az = clamp(f.p.z, afloat.bodies[f.k].z - .1, afloat.bodies[f.k].z + .1); hand.pulled = false; return 'float'; }
-    if (!onWater()) { hand.down = null; return ''; } hand.down = 'water'; ring(hit.x, hit.z, .16); return 'water';
+    if (!onWater()) { hand.down = null; return ''; } hand.down = 'water'; ring(hit.x, hit.z, .16); hear('tap', 1, hit.x); return 'water';
   }
   function release() {
     if (hand.down === 'float') { if (hand.pulled) afloat.release(now); else afloat.dunk(hand.k, now); }
-    else if (hand.down === 'water' && !hand.feed) { aimAt(hand.x, hand.y); if (onWater()) { ring(hit.x, hit.z, .30); scare = now; scareX = hit.x; scareZ = hit.z; hear('tap', 1, hit.x); } }
+    else if (hand.down === 'water' && !hand.feed) { aimAt(hand.x, hand.y); if (onWater()) { ring(hit.x, hit.z, .30); scare = now; scareX = hit.x; scareZ = hit.z; } }
     hand.down = null; if (!hand.mouse) hand.here = false;
   }
   function handle() {                                                                                // once a frame
@@ -630,7 +630,7 @@ export async function start(canvas, hooks = {}) {
     now += dt; U.uT.value = now; handle(); moveFood(dt); swimFish(dt); moveDuck(dt); moveDragonfly(dt); moveFrog(dt); moveDrop();
     pads.forEach(p => { const { x, z, i } = p.userData; p.position.y = .011 + .0015 * Math.sin(now * 1.2 + i * 2); p.rotation.x = .007 * Math.sin(now * .9 + i); p.rotation.z = .007 * Math.cos(now * .8 + i * 1.7); });
     srcs[1].set(dk.x, dk.z, .030, .10); srcs[3].set(lotusAt.x, lotusAt.z, .014, .012);
-    afloat.step(now, dt); lilies.forEach(q => { const d = q.userData; q.position.x = d.bx + d.pad.userData.ox; q.position.z = d.z + d.pad.userData.oz; }); afloat.bodies.forEach((b, k) => { const v = Math.hypot(b.vx, b.vz); srcs[[0, 2, 4][k]].set(b.x, b.z, .010 + .022 * Math.min(1, v), .17); glows[k].position.set(b.x - (k - 1) * .785 * floats.scale.x, 0, b.z - floats.position.z); }); { const v = afloat.speed(); if (v > .04 || dragOn) { dragOn = v > .04; hear('drag', v); } }
+    afloat.step(now, dt); lilies.forEach(q => { const d = q.userData; q.position.x = d.bx + d.pad.userData.ox; q.position.z = d.z + d.pad.userData.oz; }); afloat.bodies.forEach((b, k) => { const v = Math.hypot(b.vx, b.vz); srcs[[0, 2, 4][k]].set(b.x, b.z, .010 + .022 * Math.min(1, v), .17); glows[k].position.set(b.x - (k - 1) * .785 * floats.scale.x, 0, b.z - floats.position.z); }); { const v = afloat.speed(); if (v > .04 || dragOn) { dragOn = v > .04; hear('drag', v, afloat.bodies.reduce((a, b) => Math.hypot(b.vx, b.vz) > Math.hypot(a.vx, a.vz) ? b : a).x); } }
     swarm.value.set(-1.75 * sx, .46, -.55); turtle.rotation.x = -.14 + .006 * Math.sin(now * .8);
     if (day < .99) { const n = Math.sin(now * 31) * Math.sin(now * 17.3); flick[2] = (now % 11) < .32 ? clamp(.55 + .36 * Math.sign(n), .15, 1) : 1; setGlow(); }
   }

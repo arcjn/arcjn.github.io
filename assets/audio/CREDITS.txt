@@ -1,0 +1,15 @@
+The recordings in this folder are in the public domain (CC0 or public domain). They were cut, slowed down and softened for this site.
+
+water.mp3
+  Water drop, by Elfman-Rox            https://freesound.org/s/156907/   CC0
+  Water Drop, by willstepp             https://freesound.org/s/188293/   CC0
+  water_splash_10shots, by vibe_crc    https://freesound.org/s/50623/    CC0
+  Water splash 1, 2, 3 and 6, by Adam_N  https://freesound.org/s/164594/ 164593 164592 164595   CC0
+  (clips as published in the ESC-50 collection, https://github.com/karolpiczak/ESC-50)
+brook.mp3, and the sloshing in water.mp3
+  Stream, by gluckose                  https://freesound.org/s/333987/   CC0
+birds.mp3
+  Birds, by kvgarlic                   https://freesound.org/s/156826/   CC0
+crickets.mp3
+  Crickets chirping at night, by Lisa Redfern   https://soundbible.com/2083-Crickets-Chirping-At-Night.html   public domain
+  (these three as published in Blanket, https://github.com/rafaelmardojai/blanket)

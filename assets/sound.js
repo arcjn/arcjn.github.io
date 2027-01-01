@@ -1,44 +1,34 @@
-// Every sound is made here from sine waves and noise. No recordings, nothing to download.
-// Water sounds are mostly bubbles ringing: each one is a short sine that rises in pitch as it dies.
-const DAY = [146.83, 164.81, 185.00, 220.00, 246.94], NIGHT = [146.83, 174.61, 196.00, 220.00, 261.63];       // D major and D minor pentatonic: any two notes sound fine together
+// The pond's sound is real water. Every drop, splash and slosh is a piece of a recording, softened a little; nothing is synthesised.
+// Where the recordings come from: audio/CREDITS.txt. Nothing plays before the first touch.
+const CUT = {drop_a:[0.12,0.228],drop_b:[0.508,0.227],drop_c:[0.895,0.227],drip_a:[1.282,0.2],drip_b:[1.642,0.2],drip_c:[2.002,0.2],drip_d:[2.362,0.2],blup_a:[2.722,0.275],blup_b:[3.157,0.176],dive_a:[3.4929,1.605],dive_b:[5.258,1.621],out_a:[7.0393,1.212],out_b:[8.4108,1.569],slosh_a:[10.1393,1.3],slosh_b:[11.5993,1.3],slosh_c:[13.0593,1.3],slosh_d:[14.5193,1.3],bob_a:[15.9793,0.72],bob_b:[16.8593,0.73]};                                                                                    // [start, length] in water.mp3
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), rnd = (a, b) => a + (b - a) * Math.random();
 
-export function makeSound(ctx, { day = true, on = true } = {}) {
-  const out = ctx.createGain(), squash = ctx.createDynamicsCompressor(), wet = ctx.createGain(), room = ctx.createConvolver(); squash.threshold.value = -14; squash.ratio.value = 4; out.gain.value = on ? .85 : 0; out.connect(squash).connect(ctx.destination);
-  const sr = ctx.sampleRate, buf = (sec, fn, ch = 1) => { const b = ctx.createBuffer(ch, sr * sec | 0, sr); for (let c = 0; c < ch; c++) { const d = b.getChannelData(c), f = fn(); for (let i = 0; i < d.length; i++) d[i] = f(i / sr, i / d.length); } return b; };
-  room.buffer = buf(2.8, () => { let l = 0; return t => { l += (Math.random() * 2 - 1 - l) * (.10 + .5 * Math.exp(-t * 2.2)); return l * Math.exp(-t * 2.3) * Math.min(1, t * 120); }; }, 2); wet.gain.value = .55; wet.connect(room).connect(out);
-  const pink = buf(5, () => { let a = 0, b = 0, c = 0; return () => { const w = Math.random() * 2 - 1; a = .997 * a + w * .030; b = .96 * b + w * .075; c = .57 * c + w * .25; return (a + b + c + w * .05) * .55; }; });
-  { const d = pink.getChannelData(0), n = sr * .25 | 0; for (let i = 0; i < n; i++) { const k = i / n; d[i] = d[i] * k + d[d.length - n + i] * (1 - k); } }                     // joins up when it loops
-  const loop = (type, f, q) => { const s = ctx.createBufferSource(), g = ctx.createGain(), b = ctx.createBiquadFilter(); s.buffer = pink; s.loop = true; s.loopEnd = 4.75; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b).connect(g); s.start(0, Math.random() * 4); return { g, b }; };
-  const lap = loop('lowpass', 430, .3), glitter = loop('bandpass', 1900, .6), swish = loop('bandpass', 620, .7); lap.g.connect(out); glitter.g.connect(out); swish.g.connect(out); swish.g.connect(wet);
-  const pan = x => { const p = ctx.createStereoPanner(); p.pan.value = clamp(x * .42, -.8, .8); return p; };
-  const tone = (f0, f1, t, dur, peak, to, attack = .003) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + attack); g.gain.exponentialRampToValueAtTime(1e-4, t + dur); o.connect(g).connect(to); o.start(t); o.stop(t + dur + .02); };
-  const puff = (type, f0, f1, t, dur, peak, to, q = .7) => { const s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = pink; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f0, t); b.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + .004); g.gain.exponentialRampToValueAtTime(1e-4, t + dur); s.connect(b).connect(g).connect(to); s.start(t, Math.random() * 4); s.stop(t + dur + .02); };
-  const bubble = (t, f, peak, to) => tone(f, f * rnd(1.2, 1.7), t, rnd(.035, .09), peak, to);
-  let scale = day ? DAY : NIGHT, last = -1, next = ctx.currentTime, wave = ctx.currentTime, alive = on;
-  const place = (x, loud = 1) => { const p = pan(x), w = ctx.createGain(), g = ctx.createGain(); g.gain.value = loud; w.gain.value = .5; g.connect(p); p.connect(out); p.connect(w).connect(wet); return g; };
-  function note(x, loud) {                                                                            // left is low, right is high
-    let i = Math.round(clamp(x / 2.4 * .5 + .5) * 11); if (i === last) i += i < 11 ? 1 : -1; last = i; const t = ctx.currentTime + .004, f = scale[i % 5] * 2 ** Math.floor(i / 5) * 1.0, to = place(x), a = loud * (.30 - .010 * i);
-    tone(f, f, t, 2.3, a, to, .006); tone(f * 2, f * 2, t, 1.1, a * .30, to, .004); tone(f * 3.01, f * 3.01, t, .32, a * .12, to, .002); puff('bandpass', f * 5, f * 4, t, .03, a * .25, to, 1.2);
+export function makeSound(ctx, { day = true, on = true, base = new URL('audio/', import.meta.url).href } = {}) {
+  const live = !ctx.startRendering, out = ctx.createGain(), soft = ctx.createBiquadFilter(), calm = ctx.createDynamicsCompressor(); soft.type = 'lowpass'; soft.frequency.value = 6500; soft.Q.value = .4; calm.threshold.value = -20; calm.knee.value = 18; calm.ratio.value = 3; calm.attack.value = .004; out.gain.value = on ? 1 : 0; out.connect(soft).connect(calm).connect(ctx.destination);
+  const load = n => fetch(base + n + '.mp3?v=8').then(r => r.arrayBuffer()).then(b => new Promise((ok, no) => { const p = ctx.decodeAudioData(b, ok, no); p && p.catch && p.catch(() => {}); }));
+  let water = null, alive = on, isDay = day, slid = -9, early = null; const last = {}, beds = {};
+  // backgrounds fade in slowly, and change slowly between day and night
+  const LEVEL = { brook: [.095, .070], birds: [.080, 0], crickets: [0, .038] }, ROUND = { brook: 22, birds: 44, crickets: 18 };      // loudness [day, night], and seconds before each one comes round again
+  const bed = (n, b) => { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = true; s.loopStart = .3; s.loopEnd = .3 + ROUND[n]; g.gain.value = 0; s.connect(g).connect(out); s.start(0, rnd(.3, 12)); g.gain.setTargetAtTime(LEVEL[n][isDay ? 0 : 1], ctx.currentTime + .1, 1.6); beds[n] = g; };
+  const ready = Promise.all([load('water').then(b => { water = b; if (early && performance.now() - early.at < 900) play[early.name]?.(early.v, early.x); }), ...Object.keys(LEVEL).map(n => load(n).then(b => bed(n, b)))]).catch(e => console.warn('sound', e));
+
+  function cut(kind, loud, x = 0, r0 = .94, r1 = 1.07, wait = 0, tone = 0) {                         // one piece of a recording, never the same one twice running
+    if (!water) return; const all = Object.keys(CUT).filter(k => k.startsWith(kind + '_')); let k; do k = all[Math.random() * all.length | 0]; while (all.length > 1 && k === last[kind]); last[kind] = k;
+    const s = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain(), [a, l] = CUT[k]; s.buffer = water; s.playbackRate.value = rnd(r0, r1); g.gain.value = loud * rnd(.85, 1.1); if (p.pan) p.pan.value = clamp(x * .30, -.6, .6); let end = s; if (tone) { end = ctx.createBiquadFilter(); end.type = 'lowpass'; end.frequency.value = tone; end.Q.value = .3; s.connect(end); } end.connect(g).connect(p).connect(out); s.start(ctx.currentTime + wait, a, l + .05);
   }
   const play = {
-    tap: (v, x) => { note(x, .8); bubble(ctx.currentTime + .01, rnd(500, 800), .05, place(x)); },
-    drop: (v, x) => note(x, .48),
-    pellet: (v, x) => { const p = place(x, 5.5); tone(rnd(1500, 2300), rnd(2300, 3000), ctx.currentTime, .035, .022, p); puff('highpass', 2500, 3500, ctx.currentTime, .03, .020, p); },
-    nibble: (v, x) => { const p = place(x, 3.6), t = ctx.currentTime; tone(rnd(330, 460), rnd(620, 880), t, .055, .11, p); puff('bandpass', 1300, 800, t, .05, .05, p); },
-    bump: (v, x) => { const p = place(x, 2.6), t = ctx.currentTime, a = .10 + .34 * v; tone(168, 118, t, .17, a, p); tone(262, 205, t, .10, a * .45, p); tone(437, 360, t, .05, a * .16, p); puff('lowpass', 900, 300, t, .06, a * .5, p); },
-    dunk: (v, x) => { const p = place(x, 2.3), t = ctx.currentTime; puff('bandpass', 700, 260, t, .28, .30, p); tone(150, 88, t, .20, .22, p); for (let i = 0; i < 5; i++) bubble(t + .10 + rnd(0, .35), rnd(280, 720), .05, p); },
-    splash: (v, x) => { const p = place(x, 1.9), t = ctx.currentTime; puff('bandpass', 1500, 380, t, .30, .62 * v, p, .5); puff('highpass', 2600, 4200, t + .01, .42, .17 * v, p); tone(300, 92, t, .15, .42 * v, p); tone(165, 430, t + .085, .13, .36 * v, p); for (let i = 0, n = 5 + 9 * v | 0; i < n; i++) bubble(t + .12 + rnd(0, .7) * rnd(.2, 1), rnd(260, 1150), .075 * v * rnd(.3, 1), p); }
+    tap: (v, x) => cut('drop', .20, x, .80 + .05 * clamp(x, -2, 2), .96 + .05 * clamp(x, -2, 2)),      // a touch on the water: one drop, a little deeper on the left
+    drop: (v, x) => cut('drip', .085, x, .80, .92),
+    pellet: (v, x) => cut('drip', .030, x, 1.10, 1.45),
+    nibble: (v, x) => cut('blup', .085, x, .82, 1.12),
+    bump: (v, x) => cut('bob', .06 + .12 * v, x, .90, 1.08),
+    dunk: (v, x) => { cut('bob', .20, x, .92, 1.02); cut('slosh', .10, x, .9, 1.05, .05); },
+    splash: (v, x) => v > .9 ? cut('dive', .36, x, .94, 1.03) : cut('out', .17 * v / .6, x, .95, 1.05),
+    drag: (v, x) => { const t = ctx.currentTime, gap = .62 - .22 * clamp(v / 1.6); if (v > .16 && t - slid > gap) { slid = t; cut('slosh', clamp(v / 1.6) * .10 + .012, x || 0, .82 + .18 * clamp(v / 1.6), 1.0 + .22 * clamp(v / 1.6)); } }
   };
-  // the pond when nothing happens: a slow lapping, and now and then a bubble
-  const idle = (until = ctx.currentTime + .6) => {
-    while (wave < until) { const d = rnd(1.6, 3.6), up = wave + d * .45; lap.g.gain.linearRampToValueAtTime(rnd(.055, .105), up); lap.g.gain.linearRampToValueAtTime(rnd(.020, .040), wave + d); glitter.g.gain.linearRampToValueAtTime(rnd(.007, .014), up); glitter.g.gain.linearRampToValueAtTime(.003, wave + d); wave += d; }
-    while (next < until) { const n = Math.random() < .3 ? 3 : 1, x = rnd(-2, 2), p = place(x); for (let i = 0; i < n; i++) bubble(next + i * rnd(.05, .12), rnd(420, 1250), rnd(.006, .020), p); next += rnd(.35, 1.9); }
-  };
-  lap.g.gain.setValueAtTime(0, ctx.currentTime); glitter.g.gain.setValueAtTime(0, ctx.currentTime);
-  const timer = ctx.startRendering ? 0 : setInterval(() => { if (alive && ctx.state === 'running') idle(); }, 250);
   return {
-    play(name, v = 1, x = 0) { if (!alive || (ctx.state !== 'running' && !ctx.startRendering)) return; if (name === 'drag') { swish.g.gain.setTargetAtTime(clamp(v / 1.8) ** 1.4 * .34, ctx.currentTime, .07); swish.b.frequency.setTargetAtTime(430 + 520 * clamp(v / 1.8), ctx.currentTime, .1); } else play[name]?.(v, x); },
-    idle, setDay(d) { scale = d ? DAY : NIGHT; }, setOn(v) { alive = v; if (v) next = wave = Math.max(ctx.currentTime, 0) + .05; out.gain.setTargetAtTime(v ? .85 : 0, ctx.currentTime, .12); }, stop() { clearInterval(timer); }
+    ready, play(name, v = 1, x = 0) { if (!alive) return; if (!water) { if (name !== 'drag') early = { name, v, x, at: performance.now() }; return; } if (ctx.state === 'running' || !live) play[name]?.(v, x); },
+    setDay(d) { isDay = d; for (const n in beds) beds[n].gain.setTargetAtTime(LEVEL[n][d ? 0 : 1], ctx.currentTime, 1.3); },
+    setOn(v) { alive = v; out.gain.setTargetAtTime(v ? 1 : 0, ctx.currentTime, .18); }
   };
 }

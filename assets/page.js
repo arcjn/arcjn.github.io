@@ -13,7 +13,7 @@ const startDay = () => location.hash === '#day' || (location.hash !== '#night' &
 let day = startDay();
 
 // ---- sound: browsers only allow it after a touch, a click or a key
-let ctx = null, sound = null, loud = read('pond-sound') !== 'off'; const maker = import('./sound.js?v=7').catch(() => null);
+let ctx = null, sound = null, loud = read('pond-sound') !== 'off'; const maker = import('./sound.js?v=8').catch(() => null);
 const wake = () => {
   if (!loud || document.hidden) return; const Audio = window.AudioContext || window.webkitAudioContext; if (!Audio) return;
   if (!ctx) { ctx = new Audio(); maker.then(m => { if (m) { sound = m.makeSound(ctx, { day, on: loud }); window.__sound = sound; } }); } if (ctx.state !== 'running') ctx.resume().catch(() => {});
@@ -39,7 +39,7 @@ const lift = e => { if (finger === null || e.pointerId !== finger) return; finge
 document.documentElement.addEventListener('pointerleave', () => { if (finger === null) scene?.leave(); });
 pond.addEventListener('contextmenu', e => { if (e.pointerType !== 'mouse') e.preventDefault(); });
 
-import('./main.js?v=7').then(m => m.start(pond, { day, found, sound: hear })).then(s => { scene = s; window.pond = s; if (day !== startDay()) s.setDay(day); document.body.classList.add('live'); window.__ready = 1; })
+import('./main.js?v=8').then(m => m.start(pond, { day, found, sound: hear })).then(s => { scene = s; window.pond = s; if (day !== startDay()) s.setDay(day); document.body.classList.add('live'); window.__ready = 1; if (loud) setTimeout(() => fetch('/assets/audio/water.mp3?v=8').catch(() => {}), 1200); })
   .catch(e => {                                                   // no WebGL 2: keep the picture, and offer the cartoon pond
     console.error(e); pond.remove(); $('sound').remove(); const a = document.createElement('p'); a.id = 'sorry'; a.innerHTML = 'This browser can\'t draw the 3D pond. <a href="/cartoon.html">See the cartoon one</a>'; $('time').after(a); window.__ready = 1;
   });
