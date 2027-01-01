@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Pond check</title>
+<style>
+body{margin:0;padding:16px 16px 40px;background:#0d1f24;color:#fdf3e2;font:15px/1.4 "Segoe UI",Roboto,sans-serif}
+h1{margin:0 0 6px;font-size:22px}#now{margin:0 0 12px;padding:10px 12px;border-radius:8px;background:#1d3a42;font-size:17px}#now.done{background:#1f5a34}
+#list{margin:0;padding:0;list-style:none;font:13px/1.45 Consolas,"Roboto Mono",monospace;overflow-wrap:anywhere}#list li{padding:4px 0;border-top:1px solid #234}.bad{color:#ff9d8a}.ok{color:#a9e6b0}
+button{min-height:44px;margin:14px 8px 0 0;padding:0 18px;border:0;border-radius:22px;background:#ffb347;color:#1a0f04;font:600 16px/1 inherit}
+#stage{position:fixed;right:8px;bottom:8px;width:96px;height:200px;border-radius:8px;overflow:hidden;opacity:.9;pointer-events:none}
+</style>
+</head>
+<body>
+<h1>Pond check</h1>
+<p id="now" role="status">Starting…</p>
+<ul id="list"></ul>
+<button id="copy" type="button">Copy the result</button><button id="again" type="button">Start again</button>
+<script type="module">
+// Runs the pond's own code one piece at a time. Every step is written down before it starts, so after a crash the last one written is the culprit.
+const $ = id => document.getElementById(id), KEY = 'pond-check', nap = ms => new Promise(r => setTimeout(r, ms));
+let log = []; try { log = JSON.parse(localStorage.getItem(KEY)) || []; } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(log)); } catch {} };
+const show = () => { $('list').replaceChildren(...log.map(s => { const li = document.createElement('li'); li.className = s.end === 'ok' ? 'ok' : s.end ? 'bad' : ''; li.textContent = `${s.name}: ${s.end || 'running'}${s.at && s.end !== 'ok' ? ' at "' + s.at + '"' : ''}${s.note ? ' | ' + s.note : ''}`; return li; })); };
+for (const s of log) if (!s.end) s.end = 'CRASHED THE PAGE'; save(); show();
+$('again').onclick = () => { localStorage.removeItem(KEY); location.reload(); };
+$('copy').onclick = async () => { const t = [...$('list').children].map(l => l.textContent).join('\n'); try { await navigator.clipboard.writeText(t); $('copy').textContent = 'Copied'; } catch { getSelection().selectAllChildren($('list')); } };
+const errs = []; for (const k of ['error', 'warn']) { const was = console[k]; console[k] = (...a) => { const t = a.map(String).join(' ').replace(/\s+/g, ' ').slice(0, 260); if (!/GPU stall|KHR_parallel|X\d{4}/.test(t)) errs.push(t); was.apply(console, a); }; }
+
+async function step(name, fn) {
+  if (log.some(s => s.name === name)) return; const s = { name }; log.push(s); save(); show(); $('now').textContent = `Testing: ${name}. If the page crashes, press Reload.`; await nap(250); errs.length = 0;
+  try { const note = await fn((at, note) => { s.at = at; if (note) s.note = note; save(); }); if (note) s.note = note; s.end = 'ok'; } catch (e) { s.end = 'FAILED'; s.note = String(e.message || e).slice(0, 300); }
+  if (errs.length) s.note = (s.note ? s.note + ' | ' : '') + [...new Set(errs)].slice(0, 3).join(' | '); save(); show(); await nap(250);
+}
+const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const open = () => { const c = canvas(64, 64), g = c.getContext('webgl2'); if (!g) throw new Error('no WebGL 2'); return g; };
+const see = g => { const e = g.getError(); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4)); if (g.isContextLost()) throw new Error('graphics reset (context lost)'); return e; };
+const shut = g => g.getExtension('WEBGL_lose_context')?.loseContext();
+const picture = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('could not load ' + src)); i.src = src; });
+
+await step('phone', async () => { const u = await navigator.userAgentData?.getHighEntropyValues?.(['model', 'platformVersion', 'bitness', 'architecture', 'fullVersionList']).catch(() => null); const b = u?.fullVersionList?.find(x => /Chrom/.test(x.brand)); return `${u?.model || '?'}, Android ${u?.platformVersion || '?'}, Chrome ${b?.version || navigator.userAgent.match(/Chrome\/(\S+)/)?.[1]}, ${u?.bitness || '?'}-bit, ${navigator.deviceMemory} GB, ${navigator.hardwareConcurrency} cores, ${screen.width}x${screen.height} @${devicePixelRatio}`; });
+await step('graphics chip', async () => { const g = open(), i = g.getExtension('WEBGL_debug_renderer_info'), L = k => g.getParameter(g[k]); g.clearColor(0, .5, .5, 1); g.clear(g.COLOR_BUFFER_BIT); see(g); const t = `${g.getParameter(i ? i.UNMASKED_RENDERER_WEBGL : g.RENDERER)}, tex ${L('MAX_TEXTURE_SIZE')}, units ${L('MAX_TEXTURE_IMAGE_UNITS')}, uniforms ${L('MAX_FRAGMENT_UNIFORM_VECTORS')}, varyings ${L('MAX_VARYING_VECTORS')}, ${['EXT_color_buffer_float', 'EXT_color_buffer_half_float', 'OES_texture_float_linear', 'EXT_disjoint_timer_query_webgl2', 'KHR_parallel_shader_compile'].filter(x => g.getExtension(x)).map(x => x.slice(4, 22)).join(' ')}`; shut(g); return t; });
+await step('sound file reader', async () => { const r = await fetch('/assets/audio/water.mp3?v=8'); return (await r.arrayBuffer()).byteLength + ' bytes'; });
+await step('speed test', async () => { const t = await fetch('/assets/page.js?c=' + Date.now()).then(r => r.text()), i = t.indexOf('function speed() {'), f = new Function('read', 'keep', t.slice(i, t.indexOf('function pick()')) + ';return speed;')(() => null, () => {}); const o = []; for (let k = 0; k < 2; k++) { const a = performance.now(); o.push(f().toFixed(1) + ' in ' + Math.round(performance.now() - a) + ' ms'); await nap(200); } return o.join(', '); });
+await step('leaf shadows (blurred drawing)', async () => { const c = canvas(512, 512), g = c.getContext('2d'); const a = performance.now(); g.fillRect(0, 0, 512, 512); for (const [n, b] of [[74, 5], [22, 9], [520, 2]]) { g.filter = `blur(${b}px)`; for (let i = 0; i < n; i++) { g.fillStyle = `rgba(200,200,200,${Math.random()})`; g.beginPath(); g.ellipse(Math.random() * 512, Math.random() * 512, 2 + Math.random() * 20, 2 + Math.random() * 9, 1, 0, 7); g.fill(); } } g.getImageData(0, 0, 1, 1); const ms = Math.round(performance.now() - a), w = open(), t = w.createTexture(); w.bindTexture(w.TEXTURE_2D, t); w.texImage2D(w.TEXTURE_2D, 0, w.RGBA, w.RGBA, w.UNSIGNED_BYTE, c); see(w); shut(w); return ms + ' ms'; });
+for (const [name, s] of [['small pictures', '-lite'], ['full pictures', '']]) await step(name, async at => { const g = open(), o = []; for (const f of ['pebbles_color', 'pebbles_normal', 'around']) { at(f); const i = await picture(`/assets/tex/${f}${s}.webp`), t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); g.texStorage2D(g.TEXTURE_2D, 1 + Math.floor(Math.log2(Math.max(i.width, i.height))), g.SRGB8_ALPHA8, i.width, i.height); g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, g.RGBA, g.UNSIGNED_BYTE, i); g.generateMipmap(g.TEXTURE_2D); o.push(i.width + 'x' + i.height + (see(g) ? ' error' : '')); } shut(g); return o.join(', '); });
+await step('drawing surfaces', async at => { const g = open(); g.getExtension('EXT_color_buffer_float'); g.getExtension('EXT_color_buffer_half_float'); const make = (w, h, n) => { const f = g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER, f); for (let i = 0; i < n; i++) { const t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); g.texStorage2D(g.TEXTURE_2D, 1, g.RGBA16F, w, h); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0 + i, g.TEXTURE_2D, t, 0); } const r = g.createRenderbuffer(); g.bindRenderbuffer(g.RENDERBUFFER, r); g.renderbufferStorage(g.RENDERBUFFER, g.DEPTH_COMPONENT24, w, h); g.framebufferRenderbuffer(g.FRAMEBUFFER, g.DEPTH_ATTACHMENT, g.RENDERBUFFER, r); g.drawBuffers(Array.from({ length: n }, (_, i) => g.COLOR_ATTACHMENT0 + i)); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); return [f, g.checkFramebufferStatus(g.FRAMEBUFFER) === g.FRAMEBUFFER_COMPLETE]; };
+  at('two colours'); const a = make(600, 1200, 2); at('copying'); const b = make(300, 600, 1), c = make(300, 600, 1); g.bindFramebuffer(g.READ_FRAMEBUFFER, b[0]); g.bindFramebuffer(g.DRAW_FRAMEBUFFER, c[0]); g.blitFramebuffer(0, 0, 300, 600, 0, 0, 300, 600, g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT, g.NEAREST); g.bindFramebuffer(g.FRAMEBUFFER, null); at('noise cube'); const t = g.createTexture(); g.bindTexture(g.TEXTURE_3D, t); g.texStorage3D(g.TEXTURE_3D, 1, g.R8, 32, 32, 32); g.texSubImage3D(g.TEXTURE_3D, 0, 0, 0, 0, 32, 32, 32, g.RED, g.UNSIGNED_BYTE, new Uint8Array(32768)); const e = see(g); shut(g); return `complete ${a[1]} ${b[1]} ${c[1]}, error ${e}`; });
+
+// the pond itself, straight from the live file, with a note written before every part of the work
+async function pond(level, at) {
+  const base = location.origin + '/assets/'; at('loading the code'); let code = await fetch(base + 'main.js?c=' + Date.now()).then(r => r.text()), missing = [];
+  const put = (a, b) => { if (code.split(a).length !== 2) missing.push(a.slice(0, 30)); else code = code.replace(a, () => b); }, note = n => `hooks.note(${JSON.stringify(n)});`;
+  code = code.replace("'./three.pond.min.js'", `'${base}three.pond.min.js'`).replace(/'\.\/(frog|play)\.js([^']*)'/g, (_, f, v) => `'${base}${f}.js${v}'`).replaceAll('import.meta.url', `'${base}main.js'`).replaceAll('location.search', "''");
+  put("renderer.debug.checkShaderErrors = qs.has('still');", 'renderer.debug.checkShaderErrors = true; hooks.gl = renderer.getContext();');
+  put('  const [pc, pn, around, idx, buf] = await', note('pictures and models') + '  const [pc, pn, around, idx, buf] = await');
+  put('  const scene = new T.Scene(), glass', note('building the world') + '  const scene = new T.Scene(), glass');
+  put('  const perch = new T.Group();', note('building the 404 and plants') + '  const perch = new T.Group();');
+  put('  const frogGeo = model(', note('building the frog') + '  const frogGeo = model(');
+  put('  setTime(target); resize();', note('leaf shadows and sizes') + '  setTime(target); resize();');
+  put('await renderer.compileAsync(scene, cam);', note('preparing the shaders') + 'await renderer.compileAsync(scene, cam);' + note('first picture'));
+  put('causRT.made = true; run(pCaus, causRT);', note('sunlight web') + 'causRT.made = true; run(pCaus, causRT);');
+  put('renderer.setRenderTarget(S0);', note('painting the still parts') + 'renderer.setRenderTarget(S0);'); put('renderer.setRenderTarget(S1);', note('still part of the mirror') + 'renderer.setRenderTarget(S1);');
+  put('    renderer.setRenderTarget(refl);\n', note('mirror') + '    renderer.setRenderTarget(refl);\n'); put('sky.visible = false; renderer.setRenderTarget(A0);', note('moving things and shadows') + 'sky.visible = false; renderer.setRenderTarget(A0);');
+  put('G.uScene.value = dropU.uSee.value = A0.texture;', note('water') + 'G.uScene.value = dropU.uSee.value = A0.texture;'); put('const glow_ = night > .02;', 'const glow_ = night > .02;' + note('finish'));
+  put('  let skip = 0, trial = null,', note('running') + '  let skip = 0, trial = null,');
+  const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), box = document.createElement('div'), c = document.createElement('canvas'); box.id = 'stage'; c.style.cssText = `width:${innerWidth}px;height:${innerHeight}px;transform-origin:0 0;transform:scale(${96 / innerWidth})`; box.append(c); document.body.append(box);
+  let started = false, lost = ''; c.addEventListener('webglcontextlost', () => { lost = lost || 'graphics reset'; }); const t0 = performance.now(), times = []; let prev = 'start', pt = t0;
+  const hooks = { level, day: true, size: 1, note: n => { if (started) return; if (hooks.gl) { hooks.gl.readPixels(0, 0, 1, 1, hooks.gl.RGBA, hooks.gl.UNSIGNED_BYTE, new Uint8Array(4)); if (hooks.gl.isContextLost()) lost = lost || 'graphics reset in ' + prev; } const t = performance.now(); if (t - pt > 400) times.push(`${prev} ${((t - pt) / 1000).toFixed(1)}s`); prev = n; pt = t; at(n); } };
+  const m = await import(url), s = await m.start(c, hooks); started = true; const ready = ((performance.now() - t0) / 1000).toFixed(1); let n = 0, on = true; const f = () => { n++; if (on) requestAnimationFrame(f); }; requestAnimationFrame(f);
+  for (let k = 1; k <= 5; k++) { at(`running, second ${k}`, `ready in ${ready}s`); await nap(1000); } on = false; const i = s.info(); s.stop(); box.remove(); if (lost) throw new Error(lost);
+  return `ready in ${ready}s, ${(n / 5).toFixed(0)} fps, ${i.size.join('x')}, drawing ${i.gpu ? i.gpu.toFixed(0) + ' ms' : '?'}${times.length ? ', slow: ' + times.join(', ') : ''}${missing.length ? ', notes missing: ' + missing.length : ''}`;
+}
+let ran = false; for (const l of [0, 1, 2]) { const name = `pond level ${l}`; if (log.some(s => s.name === name)) continue; if (ran) { location.reload(); await nap(1e9); } ran = true; await step(name, at => pond(l, at)); }      // a fresh page for each
+$('now').textContent = 'Done. Please send a screenshot of this page, or press Copy.'; $('now').className = 'done'; window.__done = 1;
+</script>
+</body>
+</html>
