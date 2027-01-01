@@ -3,8 +3,8 @@
 My website: a clear pond with an inflatable 404 floating in it, drawn in real time in the browser.
 Live at https://arcjn.github.io. Any address that doesn't exist here shows the same pond, with a real 404 code.
 
-- **Send the frog** and he dives for the missing page.
-- **Switch to night** and the 404 lights up, the flowers close and the moon shows in the water.
+- **Click the frog** and he dives for the missing page.
+- **Click the moon** in the corner and night falls: the 404 lights up, the flowers close and the moon shows in the water. The sun brings the day back.
 - **Tap the water** to make rings. The fish notice.
 
 Links straight to either version: [day](https://arcjn.github.io/#day), [night](https://arcjn.github.io/#night).
@@ -17,7 +17,7 @@ No build step and no outside requests. The only library is [three.js](https://th
 | File | What it does |
 | --- | --- |
 | `index.html`, `404.html` | The page. Both are the same file |
-| `assets/page.js`, `page.css` | The words, the buttons and the day/night switch |
+| `assets/page.js`, `page.css` | Clicks and taps, and the day/night switch. There are no words on the picture |
 | `assets/main.js` | The scene: lights, materials, water, animals, camera effects |
 | `assets/frog.js` | The frog's skeleton and how he jumps, swims and lands |
 | `assets/tex` | Pebbles, and the trees and sky the water mirrors |

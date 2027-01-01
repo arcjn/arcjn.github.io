@@ -654,6 +654,7 @@ export async function start(canvas, hooks = {}) {
     setDay(d) { target = d ? 1 : 0; if (calm || qs.has('still')) { setTime(target); draw(true); } },
     pointer(nx, ny) { par.tx = nx; par.ty = ny; },
     tap(nx, ny) { ray.setFromCamera(new T.Vector2(nx, ny), cam); if (!ray.ray.intersectPlane(ground, hit) || hit.z < -14 || hit.z > 4) return false; ring(hit.x, hit.z, .3); scare = now; scareX = hit.x; scareZ = hit.z; if (calm) draw(true); return true; },
+    onFrog(nx, ny, loose = 1) { if (rig.busy) return false; ray.setFromCamera(new T.Vector2(nx, ny), cam); const p = rig.state.pose, k = FK * perch.scale.x, f = V3(Math.sin(p.yaw), 0, Math.cos(p.yaw)); return [[.0, .05, .50], [.34, .12, .42], [.62, .22, .36]].some(([z, y, r]) => ray.ray.distanceToPoint(p.pel.clone().addScaledVector(f, z * k).add(V3(0, y * k, 0))) < r * k * loose); },
     dive() { if (rig.busy) return false; if (calm) { hooks.found && hooks.found(); return true; } const q = perch.scale.x * lerp(.84, 1, kw); rig.dive(now, V3(frogAt.x - br(1.22, 1.34) * q, 0, frogAt.z - br(.12, .30)), V3(frogAt.x - .68 * q, 0, frogAt.z - br(.16, .26)), () => hooks.found && hooks.found()); return true; },
     advance(sec) { for (let i = 0, n = Math.round(sec * 60); i < n; i++) step(1 / 60); draw(true); }, get busy() { return rig.busy; }, rig: () => rig, info: () => ({ quality, size, calls: renderer.info.render.calls, ms: slow, gpu, timer: !!timer, fly: fly.position.toArray(), duck: dk.x, day }), spec: SPEC
   };
