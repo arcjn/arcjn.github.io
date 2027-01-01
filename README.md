@@ -1,13 +1,13 @@
 # arcjn.github.io
 
-My website: a roadside pond with a neon 404 on the wall behind it, drawn in real time in the browser.
+My website: a clear pond with an inflatable 404 floating in it, drawn in real time in the browser.
 Live at https://arcjn.github.io. Any address that doesn't exist here shows the same pond, with a real 404 code.
 
 - **Send the frog** and he dives for the missing page.
-- **Switch to day** and the neon goes out, the sun comes through the leaves and the lotus opens.
+- **Switch to night** and the 404 lights up, the flowers close and the moon shows in the water.
 - **Tap the water** to make rings. The fish notice.
 
-Links straight to either version: [night](https://arcjn.github.io/#night), [day](https://arcjn.github.io/#day).
+Links straight to either version: [day](https://arcjn.github.io/#day), [night](https://arcjn.github.io/#night).
 The first version of this site, a flat cartoon, is kept at [/cartoon.html](https://arcjn.github.io/cartoon.html).
 
 ## How it is made
@@ -17,43 +17,34 @@ No build step and no outside requests. The only library is [three.js](https://th
 | File | What it does |
 | --- | --- |
 | `index.html`, `404.html` | The page. Both are the same file |
-| `assets/page.js`, `page.css` | The words, the buttons and the night/day switch |
+| `assets/page.js`, `page.css` | The words, the buttons and the day/night switch |
 | `assets/main.js` | The scene: lights, materials, water, animals, camera effects |
-| `assets/tex` | Brick, asphalt and puddle textures |
-| `assets/models` | Frog, duck, turtle, log, dragonfly, fish and lotus |
-| `assets/night.jpg`, `day.jpg` | Shown while loading, and where 3D isn't available |
+| `assets/tex` | Pebbles, and the trees and sky the water mirrors |
+| `assets/models` | Frog, rocks, duck, turtle, log, dragonfly, koi and lotus |
+| `assets/day.jpg`, `night.jpg` | Shown while loading, and where 3D isn't available |
 
 ## What the scene is built to
 
 The main numbers sit together in `SPEC` at the top of `assets/main.js`.
 
-| # | Point | Setting |
-| --- | --- | --- |
-| 1 | Normal maps on road and brick | strength 0.6 |
-| 2 | Roughness | dry asphalt 0.85, puddles 0.08, irregular edges |
-| 3 | Soft shadows | main light 1 m wide, sharp at contact and softer with distance |
-| 4 | Ambient occlusion | 0.4 m radius, ambient light only |
-| 5 | Fog | density 0.02 per metre, seen mainly as beams under the lamps |
-| 6 | Bloom | neon 5 times white, only pixels above white glow, low amount |
-| 7 | Tone mapping | AgX, with its own exposure for night and day |
-| 8 | Main light | one warm light from the side, 4 times the cool blue fill |
-| 9 | Neon | every sign has lights of its own colour |
-| 10 | Reflections | puddles and pond mirror the signs and windows |
-| 11 | Composition | brightest area behind the frog, darker edges |
-| 12 | Night colours | deep blue, warm amber, one red |
-| 13 | Day colours | one pink lotus in the light, the rest green, brown and gold |
-| 14 | Fish depth | 10 to 40 cm, greener and fainter with depth |
-| 15 | Refraction | things under water look a quarter shallower and wobble |
-| 16 | Fish colour | dark backs, pale bellies, silver flashes in turns |
-| 17 | Fish movement | six fish that flick, glide and pause, each on its own timing |
-| 18 | Surfacing | now and then, with rings that fade within a metre |
-| 19 | Flies | 26, brightest when a sunbeam is behind them |
-| 20 | Dragonfly | hovers, darts and stops, wings drawn as a blur |
-| 21 | No glow | daytime insects stay below white. Fireflies only at night |
-| 22 | Frog | skin roughness 0.25, pulsing throat, pad dips under him |
-| 23 | Duck | matte feathers, 40 degree wake |
-| 24 | Turtle | dry shell, wet edge near the waterline |
-| 25 | Contact | reflections, a dark contact line and ripples where animals meet water |
+| Part | Setting |
+| --- | --- |
+| Pond floor | pebbles, sand and loose stones, normal map strength 0.6, a moving web of sunlight |
+| Water | clear, with only a faint cool tint that grows with depth |
+| Refraction | things under water look a quarter shallower and wobble |
+| Reflections | the 404, rocks, plants and animals, plus trees all round and one gap of sky |
+| The 404 | inflatable vinyl, half sunk. Lit from inside at night, 5 times white |
+| Main light | one warm light from the side, 1 m wide, 4 times the cool fill. Shadows sharp at contact, softer with distance |
+| Ambient occlusion | 0.4 m radius, ambient light only |
+| Focus | sharp from the frog to the 404, softer beyond |
+| Bloom | only what is brighter than white glows, low amount |
+| Tone mapping | AgX, with its own exposure for day and night |
+| Koi | six, 10 to 40 cm deep. They flick, glide and pause, each on its own timing, and one surfaces now and then |
+| Rings | fade within a metre |
+| Frog | skin roughness 0.25, pulsing throat, watches a drop swell and fall from a blade of grass |
+| Duck | matte feathers, 40 degree wake |
+| Turtle | dry shell, wet edge near the waterline |
+| Dragonfly and flies | the dragonfly hovers, darts and stops. 26 flies, brightest with the sun behind them. Fireflies only at night |
 
 ## Licences
 

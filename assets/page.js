@@ -8,7 +8,7 @@ const FINDS = [
 ];
 let n = 0, scene = null;
 const saved = () => { try { return localStorage.getItem('pond-time'); } catch { return null; } };
-let day = location.hash === '#day' || (location.hash !== '#night' && saved() === 'day');
+let day = location.hash === '#day' || (location.hash !== '#night' && saved() !== 'night');
 
 const label = () => { $('time').textContent = day ? 'Switch to night' : 'Switch to day'; $('still').src = `/assets/${day ? 'day' : 'night'}.jpg`; };
 const ready = () => { $('dive').removeAttribute('aria-disabled'); $('dive').textContent = n >= FINDS.length ? 'Start again' : 'Send him again'; };
@@ -27,7 +27,7 @@ const spot = e => { const r = pond.getBoundingClientRect(); return [(e.clientX -
 pond.addEventListener('pointerdown', e => scene?.tap(...spot(e)));
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse') scene?.pointer(...spot(e)); });
 
-import('./main.js').then(m => m.start(pond, { day, found })).then(s => { scene = s; window.pond = s; if (day !== (location.hash === '#day' || (location.hash !== '#night' && saved() === 'day'))) s.setDay(day); document.body.classList.add('live'); window.__ready = 1; })
+import('./main.js?v=3').then(m => m.start(pond, { day, found })).then(s => { scene = s; window.pond = s; if (day !== (location.hash === '#day' || (location.hash !== '#night' && saved() !== 'night'))) s.setDay(day); document.body.classList.add('live'); window.__ready = 1; })
   .catch(e => {                                                   // no WebGL 2: keep the picture, and offer the cartoon pond
     console.error(e); pond.remove(); const a = document.createElement('p'); a.innerHTML = 'This browser can\'t draw the 3D pond. <a href="/cartoon.html" style="color:#ffc873;pointer-events:auto">See the cartoon one</a>'; $('row').after(a); window.__ready = 1;
   });
