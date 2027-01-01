@@ -1,7 +1,7 @@
 // The frog: 17 bones, and how he sits, turns, leaps, dives, swims and climbs out again.
 // Nothing here is a recorded animation. Feet are planted in the world and the legs are solved to reach them,
 // the flight is free fall (9.81 m/s2, constant spin), and under water speed only comes from kicks and is lost to drag.
-import * as T from './three.pond.min.js';
+import * as T from './three.pond.min.js?v=11';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), UP = V(0, 1, 0), G = 9.81;
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t;

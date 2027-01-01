@@ -1,6 +1,6 @@
 // A clear pond with a 404 floating in it, by day and by night. Everything here runs in the browser.
-import * as T from './three.pond.min.js';
-import { makeFrog } from './frog.js?v=9';
+import * as T from './three.pond.min.js?v=11';
+import { makeFrog } from './frog.js?v=11';
 import { makeFloats } from './play.js?v=9';
 
 // ---------------------------------------------------------------------------
@@ -248,7 +248,7 @@ export async function start(canvas, hooks = {}) {
   const FOUR = [[[-.055, .88], [-.27, .345], [.273, .345]], [[.121, .64], [.121, -.10]]];
   const fuse = list => { let n = 0, m = 0; for (const g of list) { n += g.attributes.position.count; m += g.index.count; } const P = new Float32Array(n * 3), N = new Float32Array(n * 3), I = new Uint32Array(m); let a = 0, b = 0; for (const g of list) { P.set(g.attributes.position.array, a * 3); N.set(g.attributes.normal.array, a * 3); for (let i = 0; i < g.index.count; i++) I[b++] = g.index.array[i] + a; a += g.attributes.position.count; } const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setIndex(new T.BufferAttribute(I, 1)); return g; };
   const shape = (k, sides, along) => k === 1 ? tube(Array.from({ length: 36 }, (_, i) => V3(.267 * Math.sin(i / 36 * 2 * Math.PI), .44 + .44 * Math.cos(i / 36 * 2 * Math.PI), 0)), true, Math.round(along * 1.6), sides) : fuse(FOUR.flatMap(p => { const q = soften(p, .10); return [tube(q, false, along, sides), ...[q[0], q[q.length - 1]].map(e => new T.SphereGeometry(TR * .999, sides, Math.ceil(sides * .7)).translate(e.x, e.y, 0))]; }));
-  const digits = [-.785, 0, .785].map((x, k) => { const g = new T.Group(); g.position.x = x; floats.add(g); add(shape(k, seg(20, 12), seg(54, 30)), vinyl(k, k === 1), { to: g }); const rough = new T.Mesh(shape(k, 6, 14)); rough.visible = false; g.add(rough); g.userData.rough = rough;
+  const digits = [-.785, 0, .785].map((x, k) => { const g = new T.Group(); g.position.x = x; floats.add(g); add(shape(k, seg(20, 12), seg(54, 30)), vinyl(k, k === 1), { to: g }); const rough = new T.Mesh(shape(k, 6, 14)); rough.visible = false; rough.userData.skip = 1; g.add(rough); g.userData.rough = rough;
     add(new T.CylinderGeometry(.022, .026, .035, seg(14, 8)).rotateX(Math.PI / 2), std({ color: C3(.86, .52, .36), roughness: .35 }, { env: .5, uniforms: { uGlow: glow[k] }, fhead: 'uniform float uGlow;', out: 'dirL += diffuseColor.rgb * (uKeyCol * .07 * uDay + uGlow * vec3(.55, .20, .12));' }), { to: g, at: k === 1 ? [.267, .44, TR] : [.215, .345, TR], cast: false }); return g; });
 
   // ---- plants
@@ -515,12 +515,19 @@ export async function start(canvas, hooks = {}) {
       vec3 a = .5 * (texture2D(tD, vUv + d * (1. / 3. - .5)).rgb + texture2D(tD, vUv + d * (2. / 3. - .5)).rgb); vec4 b1 = texture2D(tD, vUv - d * .5), b2 = texture2D(tD, vUv + d * .5); vec3 b = a * .5 + .25 * (b1.rgb + b2.rgb); float lb = dot(b, vec3(.299, .587, .114)); gl_FragColor = vec4(lb < lo || lb > hi ? a : b, 1.); }`, { tD: uv1(null), uTexel: uv1(new T.Vector2()) });
 
   // ---- light through leaves: where the sun reaches the pond
-  const goboCv = document.createElement('canvas'); goboCv.width = goboCv.height = 512; const gobo = new T.CanvasTexture(goboCv); gobo.colorSpace = T.NoColorSpace; U.uGobo.value = gobo;
+  // Worked out with plain sums. Asking the browser to blur 600 strokes one by one froze a phone for 4 seconds each time.
+  const GN = 512, leafMap = new Uint8Array(GN * GN), gobo = new T.DataTexture(leafMap, GN, GN, T.RedFormat, T.UnsignedByteType); Object.assign(gobo, { minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, generateMipmaps: true }); U.uGobo.value = gobo;
   function paintGobo(hits) {
-    const g = goboCv.getContext('2d'), q = rng(77); g.filter = 'none'; g.fillStyle = 'rgb(10,10,10)'; g.fillRect(0, 0, 512, 512); g.filter = 'blur(5px)';
-    for (let i = 0; i < 74; i++) { const r = 4 + q() ** 2 * 20; g.fillStyle = `rgba(255,255,255,${.35 + q() * .6})`; g.beginPath(); g.ellipse(q() * 512, q() * 512, r, r * (.6 + q() * .5), q() * 3, 0, 7); g.fill(); }
-    g.filter = 'blur(9px)'; for (const [u, v, r, a] of hits) { g.fillStyle = `rgba(255,255,255,${a})`; g.beginPath(); g.ellipse(u * 512, (1 - v) * 512, r, r * .8, .4, 0, 7); g.fill(); }
-    g.filter = 'blur(2px)'; for (let i = 0; i < 520; i++) { const x = q() * 512, y = q() * 512; g.fillStyle = `rgba(20,20,20,${.25 + q() * .35})`; g.beginPath(); g.ellipse(x, y, 2 + q() * 7, 1 + q() * 3, q() * 3, 0, 7); g.fill(); }
+    const q = rng(77), out = new Float32Array(GN * GN).fill(10 / 255), tmp = new Float32Array(GN * GN);
+    const stroke = (m, x, y, rx, ry, turn, a) => { const c = Math.cos(turn), n = Math.sin(turn), R = Math.max(rx, ry) + 1, x0 = Math.max(0, Math.floor(x - R)), x1 = Math.min(GN - 1, Math.ceil(x + R)), y0 = Math.max(0, Math.floor(y - R)), y1 = Math.min(GN - 1, Math.ceil(y + R)), lo = Math.min(rx, ry);
+      for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) { const dx = i + .5 - x, dy = j + .5 - y, u = (dx * c + dy * n) / rx, v = (dy * c - dx * n) / ry, e = clamp((1 - Math.sqrt(u * u + v * v)) * lo + .5) * a; if (e > 0) { const k = j * GN + i; m[k] += (1 - m[k]) * e; } } };
+    const soften = (m, s) => { const r = Math.max(1, Math.round((Math.sqrt(4 * s * s + 1) - 1) / 2)), w = 1 / (2 * r + 1);                     // three running averages come close to a true blur of width s
+      for (let pass = 0; pass < 3; pass++) for (const [A, B, a, b] of [[m, tmp, 1, GN], [tmp, m, GN, 1]]) for (let l = 0; l < GN; l++) { const o = l * b; let sum = 0; for (let i = 0; i < r; i++) sum += A[o + i * a]; for (let i = 0; i < GN; i++) { if (i + r < GN) sum += A[o + (i + r) * a]; if (i - r - 1 >= 0) sum -= A[o + (i - r - 1) * a]; B[o + i * a] = sum * w; } } return m; };
+    const lay = (m, v) => { for (let k = 0; k < out.length; k++) out[k] += (v - out[k]) * m[k]; }, sheet = () => new Float32Array(GN * GN);
+    let m = sheet(); for (let i = 0; i < 74; i++) { const r = 4 + q() ** 2 * 20, a = .35 + q() * .6, x = q() * GN, y = q() * GN, k = .6 + q() * .5; stroke(m, x, y, r, r * k, q() * 3, a); } lay(soften(m, 5), 1);
+    m = sheet(); for (const [u, v, r, a] of hits) stroke(m, u * GN, (1 - v) * GN, r, r * .8, .4, a); lay(soften(m, 9), 1);
+    m = sheet(); for (let i = 0; i < 520; i++) { const x = q() * GN, y = q() * GN, a = .25 + q() * .35, rx = 2 + q() * 7, ry = 1 + q() * 3; stroke(m, x, y, rx, ry, q() * 3, a); } lay(soften(m, 2), 20 / 255);
+    for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) leafMap[(GN - 1 - j) * GN + i] = Math.round(clamp(out[j * GN + i]) * 255);                                            // pictures count rows from the top, textures from the bottom
     gobo.needsUpdate = true;
   }
 
@@ -529,7 +536,7 @@ export async function start(canvas, hooks = {}) {
   // -------------------------------------------------------------------------
   const WARM = [unit(C3(1, .56, .24)), unit(C3(1, .84, .56))], COOL = [unit(C3(.16, .36, 1)), unit(C3(.46, .74, 1))];
   const KP = [V3(-6.6, 5.4, 4.9), V3(-6.9, 8.9, -1.2)], KT = [V3(.6, .2, .4), V3(.35, 0, .75)], KE = [1.5, 6.4], EXPO = [1.45, 2.15], REDL = C3(1, .07, .06);
-  const mixC = (a, b, t) => a.clone().lerp(b, t); let day = 0, goboDone = false; const flick = [1, 1, 1];
+  const mixC = (a, b, t) => a.clone().lerp(b, t); let day = 0, goboDone = true; const flick = [1, 1, 1];
   const setGlow = () => { const n = (1 - day) * (1 - day); glow.forEach((g, k) => { g.value = SPEC.neon / EXPO[0] * n * flick[k]; glows[k].intensity = (lite ? 6.2 : 2.5) * n * flick[k]; glows[k].color.copy(k === 1 ? C3(1, lite ? .10 : .17, .055) : REDL); }); };
   function setTime(m) {
     day = m; U.uDay.value = m; const E = lerp(...KE, m), warm = mixC(...WARM, m), cool = mixC(...COOL, m);
@@ -730,10 +737,18 @@ export async function start(canvas, hooks = {}) {
   // -------------------------------------------------------------------------
   // Running it
   // -------------------------------------------------------------------------
+  // Getting the shaders ready. A desktop browser does this on the side. Without that, 40 of them at once can hold up a whole phone, so there it goes one by one, with a breath in between.
+  async function prepare() {
+    const g = renderer.getContext(); if (!lite || g.getExtension('KHR_parallel_shader_compile')) return renderer.compileAsync(scene, cam);
+    const seen = new Set(), jobs = [], want = (x, c, home, m = x.material) => { if (!seen.has(m)) { seen.add(m); jobs.push([x, c, home, m]); } };
+    scene.traverse(x => { if (x.isMesh && x.material.visible && !x.userData.skip) want(x, cam, scene); }); for (const [x, m] of [[leaves[0], padLive], [lilies[0], goldLive]]) want(x, cam, scene, m);
+    want(water, cam, waterScene); glass.traverse(x => { if (x.material) want(x, cam, glass); }); for (const m of [pCaus, pStill, pOut, ...(smooth ? [pAA] : []), pBright, pDown, pUp]) want(quad, fc, flat, m);
+    for (const [x, c, home, m] of jobs) { const was = x.material; x.material = m; renderer.compile(x, c, home); x.material = was; const p = renderer.info.programs.at(-1); if (p) g.getProgramParameter(p.program, g.LINK_STATUS); await new Promise(r => setTimeout(r)); if (stopped || g.isContextLost()) throw new Error('graphics reset while getting ready'); }
+  }
   let target = hooks.day ? 1 : 0, raf = 0, last = 0, slow = 0, count = 0, first = 0, tuned = 0, stopped = false;
   setTime(target); resize(); const watchSize = new ResizeObserver(() => { if (stopped) return; resize(); if (calm) draw(true); }); watchSize.observe(canvas);
   for (let i = 0, n = Math.round((+qs.get('at') || 2) * 30); i < n; i++) step(1 / 30);
-  if (lite) { keepStill(); mirrorCam.layers.set(0); cam.layers.enableAll(); } renderer.setRenderTarget(A0); await renderer.compileAsync(scene, cam); cam.layers.set(0); renderer.setRenderTarget(null);
+  if (lite) { keepStill(); mirrorCam.layers.set(0); cam.layers.enableAll(); } renderer.setRenderTarget(A0); await prepare(); cam.layers.set(0); renderer.setRenderTarget(null);
   draw(true);
   const gl = renderer.getContext(), timer = gl.getExtension('EXT_disjoint_timer_query_webgl2'), asked = []; let gpu = 0, seen = 0;
   const ask = () => { if (!timer || asked.length > 3) return null; const q = gl.createQuery(); gl.beginQuery(timer.TIME_ELAPSED_EXT, q); return q; };

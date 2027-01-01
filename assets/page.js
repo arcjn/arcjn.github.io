@@ -27,16 +27,21 @@ function speed() {                                               // millions of 
   while (all < 110) { const t = run(k), own = t - idle; all += t; if (own > 4 && own > idle) best = Math.max(best, 65536 * k / own / 1e6); if (own > 9 && own > idle * 1.5) { if (all > 45) break; } else if (k < 40000) k = Math.min(40000, k * (own < 2 ? 5 : 2)); else break; }
   const [was, of] = (read('pond-speed') || '').split('|'); if (of === name) best = Math.max(best, +was || 0); keep('pond-speed', best.toFixed(1) + '|' + name); return done(best);              // other programs can slow a reading, nothing can speed it up
 }
+// A note is kept while the pond starts up. If it is still there on the next visit, the page died: try one level lower, and below the lowest keep to the still picture.
+const TRY = 'pond-trying', calmDown = () => { try { localStorage.removeItem(TRY); } catch {} }, trying = l => keep(TRY, l + ':' + Date.now()), DAY = 864e5;
+{ const [l, when] = (read(TRY) || '').split(':'); if (when && Date.now() - when < DAY) keep('pond-limit', (l - 1) + ':' + Date.now()); calmDown(); }
+addEventListener('pagehide', calmDown); document.addEventListener('visibilitychange', () => { if (document.hidden) calmDown(); });
 function pick() {
   const asked = params.get('level'); if (asked !== null && asked !== '') return Math.min(3, Math.max(0, +asked || 0));
-  const s = window.__speed = speed(); let l = s > STEPS[2] ? 3 : s > STEPS[1] ? 2 : s > STEPS[0] ? 1 : 0;
+  const [worst, when] = (read('pond-limit') || '').split(':'), cap = when && Date.now() - when < (worst < 0 ? DAY : 14 * DAY) ? +worst : 3; if (cap <= 0) return cap;       // too slow, or it crashed, here not long ago
+  trying(1); const s = window.__speed = speed(); let l = s > STEPS[2] ? 3 : s > STEPS[1] ? 2 : s > STEPS[0] ? 1 : 0;
   if (phone) l = Math.min(l, 2); if (saver || navigator.deviceMemory <= 2 || navigator.hardwareConcurrency <= 2) l = Math.min(l, 1);
-  const [worst, when] = (read('pond-limit') || '').split(':'); if (when && Date.now() - when < 12096e5) l = Math.min(l, +worst);       // it was too slow here within the last two weeks
+  l = Math.min(l, cap);
   return l;
 }
 let level = pick(), tries = 0;
 const V = '?v=9', warm = (href, as) => { const l = document.createElement('link'); l.rel = 'preload'; l.as = as; l.href = href; l.crossOrigin = 'anonymous'; document.head.append(l); };
-{ const m = level < 3 ? '-lite' : '', t = level < 2 ? '-lite' : ''; for (const e of ['json', 'bin']) warm(`/assets/models/life${m}.${e}${V}`, 'fetch'); for (const x of ['pebbles_color', 'pebbles_normal', 'around']) warm(`/assets/tex/${x}${t}.webp`, 'image'); }
+if (level >= 0) { const m = level < 3 ? '-lite' : '', t = level < 2 ? '-lite' : ''; for (const e of ['json', 'bin']) warm(`/assets/models/life${m}.${e}${V}`, 'fetch'); for (const x of ['pebbles_color', 'pebbles_normal', 'around']) warm(`/assets/tex/${x}${t}.webp`, 'image'); }
 
 // ---- sound: browsers only allow it after a touch, a click or a key
 let ctx = null, sound = null, loud = read('pond-sound') !== 'off'; const maker = import('./sound.js?v=8').catch(() => null);
@@ -66,12 +71,12 @@ document.documentElement.addEventListener('pointerleave', () => { if (finger ===
 addEventListener('contextmenu', e => { if (e.target === pond && e.pointerType !== 'mouse') e.preventDefault(); });
 
 // ---- start, and start again one level lower if this device can't keep up, or afresh if the phone took the picture's memory away
-const main = import('./main.js?v=10');
+const main = import('./main.js?v=11');
 function begin() {
-  const mine = pond; document.body.classList.toggle('light', level < 3);
+  if (level < 0) return main.then(() => give('The 3D pond closed this page last time, so here is the still one.')); const mine = pond; document.body.classList.toggle('light', level < 3); trying(level);
   mine.addEventListener('webglcontextlost', () => { if (mine === pond) again(level); });
   return main.then(m => m.start(mine, { day, found, sound: hear, level, size: window.__speed < .01 ? .5 : 1, weak: l => { keep('pond-limit', l + ':' + Date.now()); again(l); } }))
-    .then(s => { if (mine !== pond) return s.stop(); scene = s; window.pond = s; s.setDay(day); document.body.classList.add('live'); window.__ready = 1; })
+    .then(s => { if (mine !== pond) return s.stop(); scene = s; window.pond = s; s.setDay(day); document.body.classList.add('live'); window.__ready = 1; setTimeout(calmDown, 6000); })
     .catch(e => { if (mine === pond) give(e); });
 }
 function again(l) {
@@ -79,6 +84,6 @@ function again(l) {
   if (++tries > 5) return; const go = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', go); setTimeout(begin, 60); } }; document.addEventListener('visibilitychange', go); go();
 }
 function give(e) {                                                // no WebGL 2: keep the picture, and offer the cartoon pond
-  console.error(e); pond.remove(); $('sound').remove(); const a = document.createElement('p'); a.id = 'sorry'; a.innerHTML = 'This browser can\'t draw the 3D pond. <a href="/cartoon.html">See the cartoon one</a>'; $('time').after(a); window.__ready = 1;
+  console.error(e); calmDown(); pond.remove(); $('sound').remove(); const a = document.createElement('p'); a.id = 'sorry'; a.innerHTML = level < 0 ? 'The 3D pond crashed here last time, so this is a still picture. <a href="/?level=0">Try the 3D one again</a> or <a href="/cartoon.html">see the cartoon one</a>.' : 'This browser can\'t draw the 3D pond. <a href="/cartoon.html">See the cartoon one</a>'; $('time').after(a); window.__ready = 1;
 }
 begin().then(() => { if (loud && scene && !saver) setTimeout(() => fetch('/assets/audio/water.mp3?v=8').catch(() => {}), 1200); });

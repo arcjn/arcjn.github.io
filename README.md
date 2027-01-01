@@ -64,6 +64,8 @@ The page times a few sums on the graphics chip, which takes a few hundredths of 
 | 1 | older phones | the same with fewer plants, smaller textures and 30 frames a second |
 | 0 | machines without real graphics | the same again, at a small picture size |
 
+If the page ever dies while starting, the next visit begins one level lower, and below the lowest it keeps to the still picture. [check.html](https://arcjn.github.io/check.html) runs the pond one piece at a time and says which piece a device can't handle.
+
 Add `?level=0` to `?level=3` to the address to see any of them, for example [arcjn.github.io/?level=1](https://arcjn.github.io/?level=1).
 
 ## Licences
