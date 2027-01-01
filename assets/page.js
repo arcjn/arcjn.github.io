@@ -53,7 +53,7 @@ for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, wak
 document.addEventListener('visibilitychange', () => { if (ctx) document.hidden ? ctx.suspend() : loud && ctx.resume().catch(() => {}); });
 const hear = (name, v, x) => sound?.play(name, v, x);
 
-const label = () => { $('time').setAttribute('aria-label', day ? 'Switch to night' : 'Switch to day'); $('sound').setAttribute('aria-label', loud ? 'Turn sound off' : 'Turn sound on'); document.body.classList.toggle('night', !day); document.body.classList.toggle('quiet', !loud); $('still').src = `/assets/${day ? 'day' : 'night'}.jpg`; };
+let behind = 0; const label = () => { $('time').setAttribute('aria-label', day ? 'Switch to night' : 'Switch to day'); $('sound').setAttribute('aria-label', loud ? 'Turn sound off' : 'Turn sound on'); document.body.classList.toggle('night', !day); document.body.classList.toggle('quiet', !loud); clearTimeout(behind); behind = setTimeout(() => { $('still').src = `/assets/${day ? 'day' : 'night'}.jpg`; }, scene ? 4500 : 0); };      // the still picture lies hidden behind the live one: swap it when the change is over, not in the middle of it
 const found = () => { msg.textContent = FINDS[n++ % FINDS.length]; };
 const jump = () => { if (!scene) return found(); if (scene.dive()) msg.textContent = 'He jumped in to look for your page.'; };
 label();
@@ -71,7 +71,7 @@ document.documentElement.addEventListener('pointerleave', () => { if (finger ===
 addEventListener('contextmenu', e => { if (e.target === pond && e.pointerType !== 'mouse') e.preventDefault(); });
 
 // ---- start, and start again one level lower if this device can't keep up, or afresh if the phone took the picture's memory away
-const main = import('./main.js?v=12');
+const main = import('./main.js?v=13');
 function begin() {
   if (level < 0) return main.then(() => give('The 3D pond closed this page last time, so here is the still one.')); const mine = pond; document.body.classList.toggle('light', level < 3); trying(level);
   mine.addEventListener('webglcontextlost', () => { if (mine === pond) again(level); });
