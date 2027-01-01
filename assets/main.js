@@ -63,6 +63,7 @@ const IGN = `float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.0671105
     float gobo = mix(1., texture2D(uGobo, c.xy).r, uDay), here = metres(c.z), eps = .018 + .0009 * here;
     if (uMirror > .5) return gobo * step(here - eps * 2., metres(unpackRGBAToDepth(texture2D(map, c.xy))));
     float uvPerMetre = 1. / (2. * here * ${Math.tan(KEY.angle).toFixed(5)}), turn = ign(gl_FragCoord.xy) * 6.2831853;
+    if (vW.y < -.5) { float s = 0.; for (int i = 0; i < 5; i++) s += step(here - eps * 3., metres(unpackRGBAToDepth(texture2D(map, c.xy + disk(i, 5., turn) * .05 * uvPerMetre)))); return gobo * s * .2; }
     float sum = 0., n = 0., reach = .5 * width * uvPerMetre * .8;
     for (int i = 0; i < ${B}; i++) { float d = metres(unpackRGBAToDepth(texture2D(map, c.xy + disk(i, ${B}., turn) * reach))); if (d < here - eps) { sum += d; n += 1.; } }
     if (n < .5) return gobo;
@@ -71,6 +72,12 @@ const IGN = `float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.0671105
     return gobo * lit / ${F}.;
   }
 ` + c.slice(at);
+}
+
+{
+  const c = 'lights_fragment_begin', call = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+  T.ShaderChunk[c] = T.ShaderChunk[c].replaceAll(call, 'if ( directLight.visible && max( directLight.color.r, max( directLight.color.g, directLight.color.b ) ) > .0015 ) ' + call)
+    .replace('( directLight.visible && receiveShadow ) ? getShadow( spotShadowMap', '( directLight.visible && receiveShadow && dot( geometryNormal, directLight.direction ) > 0. ) ? getShadow( spotShadowMap');
 }
 
 const HEAD = `
@@ -112,7 +119,7 @@ function lit(mat, o = {}) {
       .replace('#include <opaque_fragment>', `
         vec3 dirL = reflectedLight.directDiffuse + reflectedLight.directSpecular * ${o.noSpec || '1.'} + totalEmissiveRadiance;
         vec3 ambL = reflectedLight.indirectDiffuse + reflectedLight.indirectSpecular;
-        if (vW.y < -.01) dirL *= mix(1., .55 + 1.1 * min(caustic(vW.xz, uT * .55), 2.2), uDay * .85);
+        if (uDay > .01 && vW.y < -.01) dirL *= mix(1., .55 + 1.1 * min(caustic(vW.xz, uT * .55), 2.2), uDay * .85);
         ${o.out || ''}
         outAmb = vec4(ambL, 1.); gl_FragColor = vec4(dirL + ambL * uMirror, ${o.alpha || 'vViewPosition.z'});`)
       .replace('#include <tonemapping_fragment>', '').replace('#include <colorspace_fragment>', '').replace('#include <fog_fragment>', '').replace('#include <premultiplied_alpha_fragment>', '').replace('#include <dithering_fragment>', '');
@@ -237,10 +244,10 @@ export async function start(canvas, hooks = {}) {
   }
   const RED = C3(1, .022, .070), AMBER = C3(1, .36, .045), BLUE = C3(.02, .115, 1);
   const four = [[.60, 0], [.60, 1], [0, .30], [.80, .30]];
-  sign(RED, [{ p: four, x: -1.42 }, { oval: [.70, 1], x: 0 }, { p: four, x: .62 }], 0, 1.62, 1.12, .030, [[-1.1, .55, .42, 1.15], [0, .55, .42, 1.15], [1.1, .55, .42, 1.15], [0, .35, 1.5, 4.6]], true);
+  sign(RED, [{ p: four, x: -1.42 }, { oval: [.70, 1], x: 0 }, { p: four, x: .62 }], 0, 1.62, 1.12, .030, [[-.78, .55, .50, 2.0], [.78, .55, .50, 2.0], [0, .35, 1.5, 4.6]], true);
   const A = { N: [[[0, 0], [0, 1], [.55, 0], [.55, 1]]], O: 0, T: [[[0, 1], [.6, 1]], [[.3, 1], [.3, 0]]], F: [[[.5, 1], [0, 1], [0, 0]], [[0, .52], [.4, .52]]], U: [[[0, 1], [0, .0], [.55, .0], [.55, 1]]], D: [[[0, 0], [0, 1], [.34, 1], [.58, .72], [.58, .28], [.34, 0], [0, 0]]] };
   { const st = []; let x = 0; for (const ch of 'NOT FOUND') { if (ch === ' ') { x += .5; continue; } if (ch === 'O') { st.push({ oval: [.58, 1, 18], x: x + .29 }); x += .84; continue; } for (const p of A[ch]) st.push({ p, x, r: ch === 'U' ? .24 : .05 }); x += .84; } for (const k of st) k.x -= x / 2 - .13;
-    sign(AMBER, st, 0, 1.16, .245, .0125, [[-.5, .12, .30, .34], [.5, .12, .30, .34], [0, 0, 1.3, 1.5]]); }
+    sign(AMBER, st, 0, 1.16, .245, .0125, [[0, .12, .36, .78], [0, 0, 1.3, 1.5]]); }
   sign(BLUE, [{ p: [[1.0, .62], [.62, .30], [.1, .22], [-.25, .48], [.1, .74], [.62, .66], [1.0, .34], [.92, .48], [1.0, .62]], r: .12 }, { oval: [.07, .07, 10], x: .06 }], 2.55, 2.28, .74, .0165, [[.3, .36, .34, .75], [.3, .2, 1.3, 2.2]]);
 
   // ---- street lamps (point 5)
@@ -283,7 +290,7 @@ export async function start(canvas, hooks = {}) {
   scatter(leafG, leafy({ wind: '.0002' }), small ? 900 : 2400, () => { const x = rr(-10, 10), y = 5.1 + R() ** 1.15 * (4.2 + 1.0 * Math.sin(x * .9) + .8 * Math.sin(x * 2.3 + 1.)); return { p: [x, y, -7 + rr(-.6, .6)], r: [rr(-.7, .7), rr(-.7, .7), rr(0, 6.3)], s: rr(.16, .40), c: ivyC() }; }, { cast: false });
 
   // ---- pond floor
-  add(new T.PlaneGeometry(20, 7.4, 60, 30), std({ color: C3(.070, .060, .032), roughness: .9 }, { env: 0, color: 'float pb = fb(vW * 7.) * 1.1; diffuseColor.rgb *= .45 + 1.1 * pb; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.045, .052, .016), smoothstep(.5, .75, fb(vW * 2.4)));' }), { at: [0, -.72, 3.5], rot: [-Math.PI / 2, 0, 0], cast: false });
+  add(new T.PlaneGeometry(20, 7.4, 60, 30), std({ color: C3(.070, .060, .032), roughness: .9 }, { env: 0, color: 'float pb = n3(vW * 7.) * .6 + n3(vW * 21.) * .45; diffuseColor.rgb *= .45 + 1.1 * pb; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.045, .052, .016), smoothstep(.45, .75, n3(vW * 2.4)));' }), { at: [0, -.72, 3.5], rot: [-Math.PI / 2, 0, 0], cast: false });
 
   // ---- lily pads
   const padGeo = (r, seed) => { const q = rng(seed), P = [], N = [], C = [], I = [], S = 44, K = 7, notch = .22, ph = q() * 6.3; const rim = a => r * (1 + .025 * Math.sin(a * 5 + ph) + .018 * Math.sin(a * 9 + ph * 2));
@@ -496,7 +503,7 @@ export async function start(canvas, hooks = {}) {
   function resize() {
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; wide = w / h; cam.aspect = wide;
     cam.fov = clamp(wide < 1.25 ? lerp(66, 50, clamp((wide - .45) / .8)) : 50, 44, 66); sx = clamp(wide / 1.5, .52, 1);
-    const budget = (small ? 1.0e6 : 2.1e6) * quality, want = Math.min(devicePixelRatio || 1, 2) * (devicePixelRatio > 1.4 ? 1 : 1.2), sc = Math.min(want, Math.sqrt(budget / (w * h))) ;
+    const budget = (small ? .85e6 : 1.5e6) * quality, want = Math.min(devicePixelRatio || 1, 2) * (devicePixelRatio > 1.4 ? 1 : 1.2), sc = Math.min(want, Math.sqrt(budget / (w * h))) ;
     const W_ = Math.max(2, Math.round(w * sc)), H_ = Math.max(2, Math.round(h * sc)); if (size[0] === W_ && size[1] === H_) { cam.updateProjectionMatrix(); return; } size = [W_, H_];
     renderer.setPixelRatio(1); renderer.setSize(W_, H_, false); const S = (r, k) => r.setSize(Math.max(2, W_ * k | 0), Math.max(2, H_ * k | 0)); S(A0, 1); S(litRT, 1); S(B0, 1); S(ldr, 1); S(refl, small ? .4 : .55); S(aoRT, .5); S(aoBlur, .5); S(volRT, .5); down.forEach((r, i) => S(r, .5 / 2 ** i)); up.forEach((r, i) => S(r, .5 / 2 ** i)); cam.updateProjectionMatrix();
     lotus.position.x = lotusAt.x = -.74 * lerp(.72, 1, clamp((sx - .5) * 2)); stem.position.x = lotusAt.x; { const k = clamp((sx - .52) / .48); logG.position.set(lerp(1.24, 1.62, k), -.012, lerp(.62, .98, k)); turtle.position.x = lerp(-.52, -.16, k); frogAt.x = lerp(-.06, .16, k); } LAMPS[0].x = lerp(-1.95, -2.75, clamp((sx - .52) / .48)); goboDone = false; setTime(day);
@@ -597,21 +604,24 @@ export async function start(canvas, hooks = {}) {
   setTime(target); resize(); new ResizeObserver(() => { resize(); if (calm || stopped) draw(true); }).observe(canvas);
   for (let i = 0, n = Math.round((+qs.get('at') || 2) * 30); i < n; i++) step(1 / 30);
   draw(true);
-  const gl = renderer.getContext(), timer = gl.getExtension('EXT_disjoint_timer_query_webgl2'), asked = []; let gpu = 0, seen = 0, before = 0, settled = false;
+  const gl = renderer.getContext(), timer = gl.getExtension('EXT_disjoint_timer_query_webgl2'), asked = []; let gpu = 0, seen = 0;
   const ask = () => { if (!timer || asked.length > 3) return null; const q = gl.createQuery(); gl.beginQuery(timer.TIME_ELAPSED_EXT, q); return q; };
   const collect = () => { while (asked.length && gl.getQueryParameter(asked[0], gl.QUERY_RESULT_AVAILABLE)) { const q = asked.shift(), ms = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6; gl.deleteQuery(q); if (!gl.getParameter(timer.GPU_DISJOINT_EXT) && ms > 0 && ms < 400) { gpu = gpu ? lerp(gpu, ms, .1) : ms; seen++; } } };
-  const setQuality = q => { quality = clamp(q, .25, 1); gpu = slow = seen = 0; resize(); };
-  function tune() {                                              // called every 24 frames
-    if (timer) { if (seen < 16) return; if (gpu > 14.5 && quality > .25) setQuality(quality * clamp(12.5 / gpu, .5, .9)); else if (gpu < 7.5 && quality < 1) setQuality(quality * 1.2); return; }
-    if (settled) return;                                         // no timer: lower it only while lowering it helps
-    if (before && slow > before * .9) { settled = true; setQuality(quality / .7); return; }
-    if (slow > 24 && quality > .25) { before = slow; setQuality(quality * .7); }
+  // Sharpness is lowered only when frames are late and drawing is the reason, and only kept low if that helped.
+  let skip = 0, trial = null, rest = 0, raiseAt = 300;
+  const setQuality = q => { quality = clamp(q, .25, 1.4); gpu = slow = seen = 0; skip = 10; resize(); };
+  function tune() {                                              // called every 30 frames
+    if (!slow) return;
+    if (trial) { const t = trial; trial = null; if (slow > t.slow * .92) { rest = count + 1800; setQuality(t.q); return; } }
+    if (count < rest) return;
+    if (slow > 21 && (!timer || gpu > 11) && quality > .25) { trial = { slow, q: quality }; setQuality(quality * clamp(16.5 / slow, .6, .88)); }
+    else if (slow < 12.5 && (!timer || gpu < 8) && quality < 1.4 && count > raiseAt) { raiseAt = count + 300; setQuality(quality * 1.12); }
   }
   const tick = t => {
     raf = requestAnimationFrame(tick); const ms = t - last; last = t; const dt = Math.min(.05, ms / 1000); if (document.hidden) return;
     if (day !== target) { const d = clamp(day + Math.sign(target - day) * dt / 2.6); setTime(Math.abs(d - target) < .004 ? target : d); }
     step(dt); const q = ask(); draw(); if (q) { gl.endQuery(timer.TIME_ELAPSED_EXT); asked.push(q); } if (timer) collect();
-    if (++count > 12 && ms < 400) slow = slow ? lerp(slow, ms, .08) : ms; if (count > 12 && count % 24 === 0) tune();
+    if (++count > 20 && ms < 400) { if (skip) skip--; else slow = slow ? lerp(slow, ms, .1) : ms; } if (count > 20 && count % 30 === 0) tune();
   };
   if (!calm && !qs.has('still')) raf = requestAnimationFrame(t => { last = t; tick(t); });
   const ray = new T.Raycaster(), ground = new T.Plane(V3(0, 1, 0), 0), hit = V3();
