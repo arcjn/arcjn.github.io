@@ -1,6 +1,6 @@
 // Hands on the pond: press the frog and he jumps, push the 404 and it floats off, hold still over the water and the koi come to eat.
 // There are no words on the picture. The first touch also wakes the sound; the speaker in the corner turns it off.
-const $ = id => document.getElementById(id), pond = $('pond'), msg = $('msg');
+const $ = id => document.getElementById(id), msg = $('msg'); let pond = $('pond');
 const FINDS = [                                                   // read out by screen readers
   'He found a boot. Wrong size, and still not your page.',
   "He found a teapot. That's error 418, and you have error 404.",
@@ -11,6 +11,30 @@ let n = 0, scene = null;
 const read = k => { try { return localStorage.getItem(k); } catch { return null; } }, keep = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 const startDay = () => location.hash === '#day' || (location.hash !== '#night' && read('pond-time') !== 'night');
 let day = startDay();
+
+// ---- how much this device can draw: 3 is everything, 0 is for machines without real graphics. main.js says what each level means
+const params = new URLSearchParams(location.search), phone = Math.min(screen.width, screen.height) < 560 || /Mobi|Android/i.test(navigator.userAgent), saver = navigator.connection?.saveData;
+const STEPS = [1.3, 4.5, 16];                                        // the speeds that levels 1, 2 and 3 need
+function speed() {                                               // millions of small sums per millisecond, measured for a few hundredths of a second
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('webgl2', { antialias: false, depth: false, powerPreference: 'high-performance' }); if (!g) return 0;
+  const info = g.getExtension('WEBGL_debug_renderer_info'), name = String(g.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : g.RENDERER)); window.__gpu = name;
+  const done = v => { g.getExtension('WEBGL_lose_context')?.loseContext(); return v; }; if (/swiftshader|llvmpipe|softpipe|software|basic render/i.test(name)) return done(.001);
+  const sh = (t, x) => { const o = g.createShader(t); g.shaderSource(o, x); g.compileShader(o); return o; }, p = g.createProgram();
+  g.attachShader(p, sh(g.VERTEX_SHADER, '#version 300 es\nvoid main(){ gl_Position = vec4(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1., 0., 1.); }'));
+  g.attachShader(p, sh(g.FRAGMENT_SHADER, '#version 300 es\nprecision highp float; uniform int n; out vec4 o; void main(){ vec4 v = vec4(gl_FragCoord.xy * .01, .3, .7); for (int i = 0; i < n; i++) { v = fract(v * 1.37 + v.yzwx * v.zwxy); } o = v; }'));
+  g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) return done(0); g.useProgram(p); const n = g.getUniformLocation(p, 'n'), px = new Uint8Array(4), run = k => { g.uniform1i(n, k); const t = performance.now(); g.drawArrays(g.TRIANGLES, 0, 3); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); return performance.now() - t; };
+  run(8); let k = 32, t = run(k), all = t, best = 65536 * k / t / 1e6; while (t < 14 && all < 70 && k < 40000) { k = Math.min(40000, Math.ceil(k * Math.min(6, Math.max(2, 16 / Math.max(t, .5))))); t = run(k); all += t; best = Math.max(best, 65536 * k / t / 1e6); } return done(best);
+}
+function pick() {
+  const asked = params.get('level'); if (asked !== null && asked !== '') return Math.min(3, Math.max(0, +asked || 0));
+  const s = window.__speed = speed(); let l = s > STEPS[2] ? 3 : s > STEPS[1] ? 2 : s > STEPS[0] ? 1 : 0;
+  if (phone) l = Math.min(l, 2); if (saver || navigator.deviceMemory <= 2 || navigator.hardwareConcurrency <= 2) l = Math.min(l, 1);
+  const [worst, when] = (read('pond-level') || '').split(':'); if (when && Date.now() - when < 12096e5) l = Math.min(l, +worst);       // it was too slow here within the last two weeks
+  return l;
+}
+let level = pick(), tries = 0;
+const V = '?v=9', warm = (href, as) => { const l = document.createElement('link'); l.rel = 'preload'; l.as = as; l.href = href; l.crossOrigin = 'anonymous'; document.head.append(l); };
+{ const m = level < 3 ? '-lite' : '', t = level < 2 ? '-lite' : ''; for (const e of ['json', 'bin']) warm(`/assets/models/life${m}.${e}${V}`, 'fetch'); for (const x of ['pebbles_color', 'pebbles_normal', 'around']) warm(`/assets/tex/${x}${t}.webp`, 'image'); }
 
 // ---- sound: browsers only allow it after a touch, a click or a key
 let ctx = null, sound = null, loud = read('pond-sound') !== 'off'; const maker = import('./sound.js?v=8').catch(() => null);
@@ -33,13 +57,26 @@ $('dive').addEventListener('click', jump);
 
 // ---- one finger or the mouse
 const spot = e => { const r = pond.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2]; }; let finger = null;
-pond.addEventListener('pointerdown', e => { if (!scene || finger !== null || e.button > 0) return; finger = e.pointerId; try { pond.setPointerCapture(finger); } catch {} const mouse = e.pointerType === 'mouse'; if (scene.press(...spot(e), mouse ? 1 : 1.35, mouse) === 'frog') msg.textContent = 'He jumped in to look for your page.'; });
+addEventListener('pointerdown', e => { if (!scene || e.target !== pond || finger !== null || e.button > 0) return; finger = e.pointerId; try { pond.setPointerCapture(finger); } catch {} const mouse = e.pointerType === 'mouse'; if (scene.press(...spot(e), mouse ? 1 : 1.35, mouse) === 'frog') msg.textContent = 'He jumped in to look for your page.'; });
 addEventListener('pointermove', e => { if (!scene || (finger === null ? e.pointerType !== 'mouse' : e.pointerId !== finger)) return; scene.move(...spot(e), e.pointerType === 'mouse'); });
 const lift = e => { if (finger === null || e.pointerId !== finger) return; finger = null; scene?.release(); }; addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
 document.documentElement.addEventListener('pointerleave', () => { if (finger === null) scene?.leave(); });
-pond.addEventListener('contextmenu', e => { if (e.pointerType !== 'mouse') e.preventDefault(); });
+addEventListener('contextmenu', e => { if (e.target === pond && e.pointerType !== 'mouse') e.preventDefault(); });
 
-import('./main.js?v=8').then(m => m.start(pond, { day, found, sound: hear })).then(s => { scene = s; window.pond = s; if (day !== startDay()) s.setDay(day); document.body.classList.add('live'); window.__ready = 1; if (loud) setTimeout(() => fetch('/assets/audio/water.mp3?v=8').catch(() => {}), 1200); })
-  .catch(e => {                                                   // no WebGL 2: keep the picture, and offer the cartoon pond
-    console.error(e); pond.remove(); $('sound').remove(); const a = document.createElement('p'); a.id = 'sorry'; a.innerHTML = 'This browser can\'t draw the 3D pond. <a href="/cartoon.html">See the cartoon one</a>'; $('time').after(a); window.__ready = 1;
-  });
+// ---- start, and start again one level lower if this device can't keep up, or afresh if the phone took the picture's memory away
+const main = import('./main.js?v=9');
+function begin() {
+  const mine = pond; document.body.classList.toggle('light', level < 3);
+  mine.addEventListener('webglcontextlost', () => { if (mine === pond) again(level); });
+  return main.then(m => m.start(mine, { day, found, sound: hear, level, size: window.__speed < .01 ? .5 : 1, weak: l => { keep('pond-level', l + ':' + Date.now()); again(l); } }))
+    .then(s => { if (mine !== pond) return s.stop(); scene = s; window.pond = s; s.setDay(day); document.body.classList.add('live'); window.__ready = 1; })
+    .catch(e => { if (mine === pond) give(e); });
+}
+function again(l) {
+  const old = scene, fresh = pond.cloneNode(); scene = null; finger = null; level = l; document.body.classList.remove('live'); pond.replaceWith(fresh); pond = fresh; try { old?.stop(); } catch {}
+  if (++tries > 5) return; const go = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', go); setTimeout(begin, 60); } }; document.addEventListener('visibilitychange', go); go();
+}
+function give(e) {                                                // no WebGL 2: keep the picture, and offer the cartoon pond
+  console.error(e); pond.remove(); $('sound').remove(); const a = document.createElement('p'); a.id = 'sorry'; a.innerHTML = 'This browser can\'t draw the 3D pond. <a href="/cartoon.html">See the cartoon one</a>'; $('time').after(a); window.__ready = 1;
+}
+begin().then(() => { if (loud && scene && !saver) setTimeout(() => fetch('/assets/audio/water.mp3?v=8').catch(() => {}), 1200); });

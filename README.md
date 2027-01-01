@@ -15,12 +15,12 @@ The first version of this site, a flat cartoon, is kept at [/cartoon.html](https
 
 ## How it is made
 
-No build step and no outside requests. The only library is [three.js](https://threejs.org), kept in `assets`.
+No build step and no outside requests. The only library is [three.js](https://threejs.org), cut down to the parts this page uses and kept in `assets`.
 
 | File | What it does |
 | --- | --- |
 | `index.html`, `404.html` | The page. Both are the same file |
-| `assets/page.js`, `page.css` | Mouse, touch and the corner icons. There are no words on the picture |
+| `assets/page.js`, `page.css` | Mouse, touch, the corner icons, and how much this device can draw. There are no words on the picture |
 | `assets/main.js` | The scene: lights, materials, water, animals, camera effects |
 | `assets/frog.js` | The frog's skeleton and how he looks around, jumps, swims and lands |
 | `assets/play.js` | The floating 404: pushing, bumping, drifting home |
@@ -52,6 +52,19 @@ The main numbers sit together in `SPEC` at the top of `assets/main.js`.
 | Duck | matte feathers, 40 degree wake |
 | Turtle | dry shell, wet edge near the waterline |
 | Dragonfly and flies | the dragonfly hovers, darts and stops. 26 flies, brightest with the sun behind them. Fireflies only at night |
+
+## Weak phones and laptops
+
+The page times a few sums on the graphics chip, which takes a few hundredths of a second, and picks one of four levels. If that was too hopeful, it makes the picture smaller, then starts again one level lower and remembers that for two weeks.
+
+| Level | For | What changes |
+| --- | --- | --- |
+| 3 | proper graphics chips | everything is drawn afresh in every frame |
+| 2 | most phones and thin laptops | the camera holds still. Floor, rocks, log and resting lily pads are painted once, at full quality; each frame adds only what moves, its shadows and the sunlight on the floor |
+| 1 | older phones | the same with fewer plants, smaller textures and 30 frames a second |
+| 0 | machines without real graphics | the same again, at a small picture size |
+
+Add `?level=0` to `?level=3` to the address to see any of them, for example [arcjn.github.io/?level=1](https://arcjn.github.io/?level=1).
 
 ## Licences
 
