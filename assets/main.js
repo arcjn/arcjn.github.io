@@ -1,6 +1,6 @@
 // A clear pond with a 404 floating in it, by day and by night. Everything here runs in the browser.
-import * as T from './three.pond.min.js?v=12';
-import { makeFrog } from './frog.js?v=12';
+import * as T from './three.pond.min.js?v=14';
+import { makeFrog } from './frog.js?v=14';
 import { makeFloats } from './play.js?v=9';
 import { makeKoi, JOINTS, ROW } from './koi.js?v=12';
 
@@ -55,10 +55,10 @@ const IGN = `float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.0671105
 // moves (floor, rocks, log, resting lily pads) once, at full quality; each frame then only adds what moves, its shadows and the sunlight on the floor.
 // 0 and 1 also use smaller textures and draw at most 30 pictures a second. page.js picks the level, and steps down if that was too hopeful.
 const LEVELS = [
-  { lite: 1, px: .24e6, fps: 30, shadow: 768, shadowEvery: 2, mirror: .30, mirrorEvery: 4, caustic: 256, stones: 26, grass: 260, leaves: 50, drops: 90, motes: 0, bloom: 3, rings: 8, aa: 1 },
-  { lite: 1, px: .48e6, fps: 30, shadow: 1024, shadowEvery: 2, mirror: .36, mirrorEvery: 4, caustic: 256, stones: 50, grass: 620, leaves: 90, drops: 140, motes: 10, bloom: 3, rings: 10, aa: 1 },
-  { lite: 1, px: .95e6, fps: 0, big: 1, shadow: 1024, shadowEvery: 2, mirror: .42, mirrorEvery: 2, caustic: 320, stones: 110, grass: 1300, leaves: 180, drops: 200, motes: 20, bloom: 4, rings: 14, aa: 1 },
-  { lite: 0, px: 1.5e6, fps: 0, search: 12, soft: 18, shadow: 2048, shadowEvery: 2, mirror: .55, mirrorEvery: 2, caustic: 512, stones: 130, grass: 2600, leaves: 260, drops: 320, motes: 34, bloom: 5, rings: 18, aa: 1, ao: 14, beams: 26, blur: 18 }
+  { lite: 1, least: .12e6, px: .30e6, dpr: 1.5, fps: 30, shadow: 768, still: 1024, taps: 1, shadowEvery: 2, mirror: .30, mirrorEvery: 4, caustic: 256, stones: 26, grass: 260, leaves: 50, drops: 90, motes: 0, bloom: 3, rings: 8, aa: 1, ao: 8, beams: 0, polish: 4 },
+  { lite: 1, least: .40e6, px: 2.4e6, dpr: 2.25, fps: 30, big: 1, shadow: 1024, still: 1536, taps: 4, shadowEvery: 2, mirror: .36, mirrorEvery: 2, caustic: 512, stones: 110, grass: 1300, leaves: 180, drops: 180, motes: 16, bloom: 4, rings: 14, aa: 1, ao: 12, beams: 12, glow: 1, polish: 8 },
+  { lite: 1, least: .80e6, px: 3.6e6, dpr: 2, fps: 0, big: 1, shadow: 1024, still: 2048, taps: 4, shadowEvery: 1, mirror: .45, mirrorEvery: 2, caustic: 512, stones: 130, grass: 2600, leaves: 260, drops: 320, motes: 34, bloom: 4, rings: 18, aa: 1, ao: 14, beams: 16, glow: 1, polish: 10 },
+  { lite: 0, least: 1.3e6, px: 3.0e6, dpr: 2, fps: 0, glow: 1, search: 12, soft: 18, shadow: 2048, shadowEvery: 2, mirror: .55, mirrorEvery: 2, caustic: 512, stones: 130, grass: 2600, leaves: 260, drops: 320, motes: 34, bloom: 5, rings: 18, aa: 1, ao: 14, beams: 26, blur: 18 }
 ];
 let Q = LEVELS[3]; const PLAIN = { shadow: T.ShaderChunk.shadowmap_pars_fragment, lights: T.ShaderChunk.lights_fragment_begin }, MRT = still => Q.lite && !still ? 'highp vec4 outAmb;' : 'layout(location = 1) out highp vec4 outAmb;';
 
@@ -105,7 +105,7 @@ const HEAD = still => `
 ${MRT(still)}
 uniform float uT, uDay, uMirror, uStill; uniform sampler2D uGobo, uCaus; uniform highp sampler3D uNoise; uniform vec3 uSkyTop, uSkyHor, uGnd, uKeyCol, uKeyDir; varying vec3 vW; varying vec3 vL;
 vec3 skyEnv(vec3 d, float r){ vec3 c = mix(uSkyHor, uSkyTop, smoothstep(0., .7, d.y)); return mix(uGnd, c, smoothstep(-.25 - .3 * r, .12 + .3 * r, d.y)); }
-float n3(vec3 p){ vec3 i = floor(p), f = fract(p); return textureLod(uNoise, (i + f*f*(3.-2.*f) + .5) / ${Q.lite ? '32.' : '64.'}, 0.).r; }
+float n3(vec3 p){ vec3 i = floor(p), f = fract(p); return textureLod(uNoise, (i + f*f*(3.-2.*f) + .5) / ${Q.lite && !Q.big ? '32.' : '64.'}, 0.).r; }
 const mat3 RT = mat3(.36, .48, -.80, -.80, .60, 0., .48, .64, .60);
 ${Q.lite && !still ? 'float fb(vec3 p){ return n3(p) * .60 + n3(RT * p * 2.6) * .40; }' : 'float fb(vec3 p){ float a = n3(p) * .5; p = RT * p * 2.03; a += n3(p) * .28; p = RT * p * 2.07; a += n3(p) * .15; p = RT * p * 2.11; return a + n3(p) * .07; }'}
 vec3 bump(vec3 n, vec3 p, float h){ vec3 sx = dFdx(p), sy = dFdy(p), r1 = cross(sy, n), r2 = cross(n, sx); float d = dot(sx, r1); return normalize(abs(d) * n - sign(d) * (dFdx(h) * r1 + dFdy(h) * r2)); }
@@ -145,7 +145,7 @@ function lit(mat, o = {}) {
         vec3 ambL = reflectedLight.indirectDiffuse + reflectedLight.indirectSpecular;
         if (uDay > .01 && uMirror + uStill < .5 && vW.y < -.01) dirL *= mix(1., .40 + 2.5 * min(caustic(vW.xz + vW.y * .4), 2.2), uDay * smoothstep(-.01, -.12, vW.y));
         ${o.out || ''}
-        ${o.still ? 'vec3 keyL = max(reflectedLight.directDiffuse + reflectedLight.directSpecular - beforeKey, vec3(0.)) * uStill; outAmb = vec4(keyL, 1.); gl_FragColor = vec4(dirL - keyL + ambL * .86, vViewPosition.z);' : `outAmb = vec4(ambL, 1.); gl_FragColor = vec4(dirL + ambL * ${Q.lite ? '.86' : 'uMirror'}, ${o.alpha || 'vViewPosition.z'});`}`)
+        ${o.still ? 'vec3 keyL = max(reflectedLight.directDiffuse + reflectedLight.directSpecular - beforeKey, vec3(0.)) * uStill; outAmb = vec4(keyL, 1.); gl_FragColor = vec4(dirL - keyL + ambL * mix(1., .86, uMirror), vViewPosition.z);' : `outAmb = vec4(ambL, 1.); gl_FragColor = vec4(dirL + ambL * ${Q.lite ? '.86' : 'uMirror'}, ${o.alpha || 'vViewPosition.z'});`}`)
       .replace('#include <tonemapping_fragment>', '').replace('#include <colorspace_fragment>', '').replace('#include <fog_fragment>', '').replace('#include <premultiplied_alpha_fragment>', '').replace('#include <dithering_fragment>', '');
   };
   return mat;
@@ -172,7 +172,7 @@ function unpack(idx, buf, k, linear) {
 // The world
 // ---------------------------------------------------------------------------
 export async function start(canvas, hooks = {}) {
-  const level = clamp(hooks.level ?? +(qs.get('level') ?? 3), 0, 3); Q = LEVELS[level]; const lite = Q.lite, smooth = Q.aa && !(hooks.size < 1), seg = (a, b) => lite ? b : a; setShaders();
+  const level = clamp(hooks.level ?? +(qs.get('level') ?? 3), 0, 3); Q = LEVELS[level]; const lite = Q.lite, smooth = Q.aa && !(hooks.size < 1), seg = (a, b) => level ? a : b; setShaders();
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false, depth: false }); renderer.debug.checkShaderErrors = qs.has('still');
   if (!renderer.capabilities.isWebGL2) throw new Error('WebGL 2 is needed');
   renderer.getContext().getExtension('EXT_color_buffer_float'); renderer.getContext().getExtension('EXT_color_buffer_half_float');
@@ -181,7 +181,7 @@ export async function start(canvas, hooks = {}) {
 
   const [pc, pn, around, idx, buf] = await Promise.all([
     tex(`pebbles_color${lite && !Q.big ? '-lite' : ''}.webp`, 1), tex(`pebbles_normal${lite && !Q.big ? '-lite' : ''}.webp`), tex(`around${lite && !Q.big ? '-lite' : ''}.webp`, 1),
-    fetch(HERE + `models/life${lite ? '-lite' : ''}.json?v=12`).then(r => r.json()), fetch(HERE + `models/life${lite ? '-lite' : ''}.bin?v=12`).then(r => r.arrayBuffer())]);
+    fetch(HERE + `models/life${level ? '' : '-lite'}.json?v=12`).then(r => r.json()), fetch(HERE + `models/life${level ? '' : '-lite'}.bin?v=12`).then(r => r.arrayBuffer())]);
   const model = (k, lin) => unpack(idx, buf, k, lin);
 
   const scene = new T.Scene(), glass = new T.Scene();           // solid things / see-through things
@@ -212,7 +212,7 @@ export async function start(canvas, hooks = {}) {
   const casters = new T.Camera(); casters.layers.enableAll(); { const d = renderer.shadowMap.render; renderer.shadowMap.render = (l, s_, c) => d.call(renderer.shadowMap, l, s_, lite ? casters : c); }
   const keepStill = () => { scene.traverse(x => { if (x.isMesh && x.material.userData.still) x.layers.set(1); }); sky.layers.set(1); for (const l of [key, fill, ...glows]) { l.layers.enable(1); l.layers.enable(5); } };
   const deepOnly = [], tiny = [];
-  { const q = rng(5), NN = lite ? 32 : 64, d = new (lite ? Uint8Array : Uint16Array)(NN ** 3); for (let i = 0; i < d.length; i++) d[i] = lite ? q() * 255 : T.DataUtils.toHalfFloat(q()); const t = new T.Data3DTexture(d, NN, NN, NN); Object.assign(t, { format: T.RedFormat, type: lite ? T.UnsignedByteType : T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, wrapR: T.RepeatWrapping, needsUpdate: true }); U.uNoise.value = t; }
+  { const q = rng(5), NN = !level ? 32 : 64, d = new (!level ? Uint8Array : Uint16Array)(NN ** 3); for (let i = 0; i < d.length; i++) d[i] = !level ? q() * 255 : T.DataUtils.toHalfFloat(q()); const t = new T.Data3DTexture(d, NN, NN, NN); Object.assign(t, { format: T.RedFormat, type: !level ? T.UnsignedByteType : T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, wrapR: T.RepeatWrapping, needsUpdate: true }); U.uNoise.value = t; }
   // ---- pond floor: pebbles and sand, no green
   for (const t of [pc, pn]) t.repeat.set(36 / 2, 30 / 2);
   { const g = new T.PlaneGeometry(36, 30, seg(84, 44), seg(76, 40)).rotateX(-Math.PI / 2).translate(0, 0, -9), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, bedY(p.getX(i), p.getZ(i))); g.computeVertexNormals();
@@ -441,10 +441,8 @@ export async function start(canvas, hooks = {}) {
   const ring = (x, z, a) => { rings[ringI].set(x, z, now, a); ringI = (ringI + 1) % RINGS; };
   const srcs = Array.from({ length: 5 }, () => new T.Vector4(0, 0, 0, 1));
   const foam = new T.Vector4(0, 0, -99, 0), foam2 = new T.Vector4(0, 0, -99, 0);
-  const W = { ...U, ...G, uRing: { value: rings }, uSrc: { value: srcs }, uDuck: { value: new T.Vector4(0, 0, 1, 0) }, uDuckV: { value: 0 }, uDeep: { value: C3(0, 0, 0) }, uFoam: { value: foam }, uFoam2: { value: foam2 }, uProj: { value: new T.Vector2(1, 1) }, uCalm: { value: 1 }, uFly: { value: V3(0, 9, 0) }, uFlyD: { value: new T.Vector3(0, 0, 0) } };
-  const water = new T.Mesh(new T.PlaneGeometry(160, 130).rotateX(-Math.PI / 2).translate(0, 0, -59), new T.ShaderMaterial({ uniforms: W, depthTest: false, depthWrite: false,
-    vertexShader: 'varying vec3 vP; varying float vZ; void main(){ vP = (modelMatrix * vec4(position, 1.)).xyz; vec4 m = viewMatrix * vec4(vP, 1.); vZ = -m.z; gl_Position = projectionMatrix * m; }',
-    fragmentShader: SUN + `
+  const W = { ...U, ...G, uRing: { value: rings }, uSrc: { value: srcs }, uDuck: { value: new T.Vector4(0, 0, 1, 0) }, uDuckV: { value: 0 }, uDeep: { value: C3(0, 0, 0) }, uFoam: { value: foam }, uFoam2: { value: foam2 }, uProj: { value: new T.Vector2(1, 1) }, uCalm: { value: 1 }, uFly: { value: V3(0, 9, 0) }, uFlyD: { value: new T.Vector3(0, 0, 0) }, uLowA: { value: null }, uLowB: { value: null } };
+  const RIPPLES = `
       uniform sampler2D uScene, uRefl; uniform mat4 uReflMat; uniform vec2 uRes, uProj; uniform float uT, uDuckV, uCalm; uniform vec4 uRing[${RINGS}], uSrc[5], uDuck, uFoam, uFoam2; float hf(vec2 p){ p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
       float froth(vec2 p, vec4 f){ float t = uT - f.z; if (t < 0. || t > 1.9) return 0.; vec2 d = p - f.xy; float R = (.07 + .26 * (1. - exp(-t * 3.))) * sqrt(f.w), l = length(d) / R; if (l > 1.3) return 0.; float s = 0.; for (int k = 0; k < 2; k++) { vec2 q = p * (k == 0 ? 62. : 118.) + float(k) * 17.; vec2 c = floor(q), o = fract(q) - .5; float h = hf(c); vec2 j = (vec2(hf(c + 3.7), hf(c + 8.1)) - .5) * .5; float rad = .18 + .26 * hf(c + 5.3), e = length(o - j) / rad; s = max(s, step(h, (1.15 - l) * .95 * exp(-t * (1.1 + 1.6 * h))) * (smoothstep(1., .82, e) * (.35 + .65 * smoothstep(.45, .95, e)) + smoothstep(.45, .1, length(o - j - vec2(-.25, -.3) * rad) / rad) * .8)); } return s * f.w; } uniform vec3 uDeep, uSkyTop, uSkyHor, uFly, uFlyD, uFillCol; varying vec3 vP; varying float vZ;
       vec2 slope(vec2 p){
@@ -458,22 +456,28 @@ export async function start(canvas, hooks = {}) {
         float w = .028 + back * .045, fade = smoothstep(-.02, .12, back) * exp(-back / 1.6) * uDuckV; vec2 out_ = vec2(f.y, -f.x) * sign(side);
         g += out_ * cos(arm / w * 2.2) * exp(-arm * arm / (w * w)) * .20 * fade; g += -f * cos(back * 58. - t * 3.) * .030 * fade * smoothstep(.02, -.05, arm);
         return g; }
+`;
+  const MIRRORED = `vec4 q = uReflMat * vec4(vP, 1.); vec2 mu = q.xy / q.w + N.xz * vec2(.30, .85) * clamp(1.5 / vZ + .35, 0., 1.); float lod = clamp(2.2 - vZ * .35, 0., 1.2) * mix(.3, 1., uDay); mu = clamp(mu, vec2(.002), vec2(.998)); vec3 mir = texture2D(uRefl, mu, lod).rgb;`, INSECT = `vec3 rr = reflect(-V, normalize(vec3(N.x * .6, N.y, N.z * .6))); vec3 sg = vec3(uFlyD.x, 0., uFlyD.y) * -.155, ca = cross(uFly - sg * .35 - vP, rr), cb = cross(sg, rr); float m = length(ca + cb * clamp(-dot(ca, cb) / max(dot(cb, cb), 1e-5), 0., 1.)); float w = length(cross(uFly + vec3(uFlyD.x, 0., uFlyD.y) * .02 - vP, rr)); float fl = 1. - uFlyD.z * (.85 * smoothstep(.018, .004, m) + .30 * smoothstep(.075, .030, w));`;      // insects show here only when they are low
+  const water = new T.Mesh(new T.PlaneGeometry(160, 130).rotateX(-Math.PI / 2).translate(0, 0, -59), new T.ShaderMaterial({ uniforms: W, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec3 vP; varying float vZ; void main(){ vP = (modelMatrix * vec4(position, 1.)).xyz; vec4 m = viewMatrix * vec4(vP, 1.); vZ = -m.z; gl_Position = projectionMatrix * m; }',
+    fragmentShader: SUN + RIPPLES + `
+      ${lite ? 'uniform sampler2D uLowA, uLowB;' : ''}
       void main(){
         vec2 uv = gl_FragCoord.xy / uRes; float behind = texture2D(uScene, uv).a; if (behind < vZ - .004) { gl_FragColor = texture2D(uScene, uv); return; }
-        vec3 V = normalize(cameraPosition - vP); vec2 g = slope(vP.xz); vec3 N = normalize(vec3(-g.x, 1., -g.y)); float cs = max(dot(N, V), .02);
+        vec3 V = normalize(cameraPosition - vP); ${lite ? 'vec4 la = texture2D(uLowA, uv), lb = texture2D(uLowB, uv); vec2 g = la.xy;' : 'vec2 g = slope(vP.xz);'} vec3 N = normalize(vec3(-g.x, 1., -g.y)); float cs = max(dot(N, V), .02);
         // how deep is whatever lies under this pixel?
         vec3 ray = -V; float flatD = max((behind - vZ) / vZ * length(vP - cameraPosition) * -ray.y, 0.) / ${SPEC.apparentDepth.toFixed(3)};
         vec3 nv = (viewMatrix * vec4(N.x, 0., N.z, 0.)).xyz; vec2 off = nv.xy * min(flatD, .6) * .95 / vZ * uProj * .5; vec2 ru = clamp(uv + off, vec2(.002), vec2(.998));
         vec4 under = texture2D(uScene, ru); if (under.a < vZ) { under = texture2D(uScene, uv); }
         float deep = max((under.a - vZ) / vZ * length(vP - cameraPosition) * -ray.y, 0.) / ${SPEC.apparentDepth.toFixed(3)};
         float path = deep * (1. + 1. / sqrt(1. - (1. - cs * cs) / 1.77)); vec3 T = exp(-vec3(.40, .245, .215) * path);                              // clear water: only a faint cool tint, a little more with depth
-        float sun = keySeen(vP); vec3 body = under.rgb * T * 1.04 + uDeep * (.45 + .9 * sun) * (1. - T);
-        vec4 q = uReflMat * vec4(vP, 1.); vec2 mu = q.xy / q.w + N.xz * vec2(.30, .85) * clamp(1.5 / vZ + .35, 0., 1.); float lod = clamp(2.2 - vZ * .35, 0., 1.2) * mix(.3, 1., uDay); mu = clamp(mu, vec2(.002), vec2(.998)); vec3 mir = texture2D(uRefl, mu, lod).rgb; if (${lite ? 'false' : 'lod > .3'}) { vec2 o = vec2(.0052, .0088) * lod; mir = mir * .28 + .18 * (texture2D(uRefl, mu + o, lod).rgb + texture2D(uRefl, mu - o, lod).rgb + texture2D(uRefl, mu + o * vec2(1., -1.), lod).rgb + texture2D(uRefl, mu - o * vec2(1., -1.), lod).rgb); }
+        float sun = ${lite ? 'la.z' : 'keySeen(vP)'}; vec3 body = under.rgb * T * 1.04 + uDeep * (.45 + .9 * sun) * (1. - T);
+        ${lite ? 'vec3 mir = lb.rgb;' : MIRRORED + `if (lod > .3) { vec2 o = vec2(.0052, .0088) * lod; mir = mir * .28 + .18 * (texture2D(uRefl, mu + o, lod).rgb + texture2D(uRefl, mu - o, lod).rgb + texture2D(uRefl, mu + o * vec2(1., -1.), lod).rgb + texture2D(uRefl, mu - o * vec2(1., -1.), lod).rgb); }`}
         float F = min(.02 + .98 * pow(1. - cs, 5.), 1.); F = min(1., F * mix(1.5, 2.6, uDay)); vec3 H = normalize(V - uKeyDir); float nh = max(dot(N, H), 0.), a2 = .0009, k = nh * nh * (a2 - 1.) + 1.; float glint = a2 / (3.1416 * k * k);
         vec3 c = mix(body, mir, F) + mir * (1. - F) * mix(.10, .28, uDay) * smoothstep(.10, .60, max(mir.r, mir.b)) * smoothstep(14., 5., vZ) * mix(.9 * smoothstep(3.9, 5.6, vZ), 1., smoothstep(-.02, .12, mir.r - mir.b)) + min(uKeyCol * sun * glint * F * .30, vec3(3.));
         float lw = clamp(fwidth(flatD) * 4., .0022, .010), line = exp(-flatD / lw) * step(behind, vZ + .5) + .35 * exp(-flatD / (lw * 4.5)) * step(behind, vZ + .5); c *= 1. - .78 * clamp(line, 0., 1.); c += (uKeyCol * sun * .010 + uFillCol * .018) * smoothstep(.012, .020, flatD) * smoothstep(.040, .026, flatD) * step(behind, vZ + .5);                 // the dark line where something meets the water
-        float ft = froth(vP.xz, uFoam) + froth(vP.xz, uFoam2); c = mix(c, uKeyCol * (.035 + .085 * sun) + uFillCol * .30, min(ft, 1.) * .80);
-        if (uFlyD.z > .01) { vec3 rr = reflect(-V, normalize(vec3(N.x * .6, N.y, N.z * .6))); vec3 sg = vec3(uFlyD.x, 0., uFlyD.y) * -.155, ca = cross(uFly - sg * .35 - vP, rr), cb = cross(sg, rr); float m = length(ca + cb * clamp(-dot(ca, cb) / max(dot(cb, cb), 1e-5), 0., 1.)); float w = length(cross(uFly + vec3(uFlyD.x, 0., uFlyD.y) * .02 - vP, rr)); c *= 1. - uFlyD.z * (.85 * smoothstep(.018, .004, m) + .30 * smoothstep(.075, .030, w)); }   // insects show here only when they are low
+        float ft = ${lite ? 'la.w' : 'froth(vP.xz, uFoam) + froth(vP.xz, uFoam2)'}; c = mix(c, uKeyCol * (.035 + .085 * sun) + uFillCol * .30, min(ft, 1.) * .80);
+        ${lite ? 'c *= lb.a;' : 'if (uFlyD.z > .01) { ' + INSECT + ' c *= fl; }'}
         gl_FragColor = vec4(c, vZ); }` })); water.frustumCulled = false;
   const waterScene = new T.Scene(); waterScene.add(water);
 
@@ -506,15 +510,27 @@ export async function start(canvas, hooks = {}) {
     void main(){ float t = uT * .5; vec2 k = vUv * 6.2831853, p = vUv * 2.4 + .035 * vec2(sin(k.y * 3. + t * 1.3) + sin(k.x * 4. - t), cos(k.x * 3. - t * 1.1) + sin(k.y * 5. + t)); p /= 2.4;
       float w = web(p * 14., 14., t * 1.7), v = web(p * 23. + 7.3, 23., t * 2.1 + 2.), big = .5 + .5 * sin(k.x + t * .5) * sin(k.y - t * .4); gl_FragColor = vec4(.10 + exp(-w * 11.) * (.75 + .9 * big) + exp(-v * 9.) * .42 * big, 0., 0., 1.); }`, { uT: U.uT });
   let K0 = lite && newKeep(), K1 = null; const pMix = lite && pass('uniform sampler2D tA, tB; uniform float uW; void main(){ gl_FragColor = mix(texture2D(tA, vUv), texture2D(tB, vUv), uW); }', { tA: uv1(null), tB: uv1(null), uW: uv1(0) });
-  const pStill = lite && new T.ShaderMaterial({ depthFunc: T.AlwaysDepth, uniforms: { ...U, uShadow: G.uShadow, uKeyMat: G.uKeyMat, tS: uv1(null), tK: uv1(null), tS2: uv1(null), tK2: uv1(null), uW: uv1(0), uCam: uv1(new T.Matrix4()), uP: uv1(new T.Vector4()), uMap: uv1(Q.shadow) }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-    fragmentShader: `varying vec2 vUv; uniform sampler2D tS, tK, tS2, tK2, uShadow, uCaus; uniform float uW; uniform mat4 uCam, uKeyMat; uniform vec4 uP; uniform float uMap, uT, uDay; ${CAUSTIC()}
+  const FULL = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', lowRT = lite && rt({ count: 3 }), spare = lite && rt({ count: 2, depthBuffer: true, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
+  const pLow = lite && new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { ...W, tS: uv1(null), uCam: uv1(new T.Matrix4()), uP: uv1(new T.Vector4()), uMap: uv1(Q.shadow), uCaus: U.uCaus }, vertexShader: FULL,
+    fragmentShader: `layout(location = 1) out highp vec4 oA; layout(location = 2) out highp vec4 oB; varying vec2 vUv; uniform sampler2D tS, uCaus; uniform mat4 uCam; uniform vec4 uP; uniform float uMap;` + SUN + RIPPLES.replace('varying vec3 vP; varying float vZ;', '') + CAUSTIC() + `
       vec4 far4(ivec2 a){ const vec4 k = vec4(255./256./(256.*256.*256.), 255./256./(256.*256.), 255./256./256., 255./256.); a = clamp(a, ivec2(0), ivec2(int(uMap) - 2)); return vec4(dot(texelFetch(uShadow, a, 0), k), dot(texelFetch(uShadow, a + ivec2(1, 0), 0), k), dot(texelFetch(uShadow, a + ivec2(0, 1), 0), k), dot(texelFetch(uShadow, a + 1, 0), k)); }
+      float open(vec2 at, float near){ vec2 tx = at * uMap - .5, f = fract(tx); vec4 z = ${(KEY.near * KEY.far).toFixed(4)} / (${KEY.far.toFixed(4)} - far4(ivec2(floor(tx))) * ${(KEY.far - KEY.near).toFixed(4)}), t = step(near, z); return mix(mix(t.x, t.y, f.x), mix(t.z, t.w, f.x), f.y); }
+      void main(){ vec3 eye = uCam[3].xyz, rd = (uCam * vec4((vUv * 2. - 1.) / uP.xy, -1., 0.)).xyz;
+        float d = texture2D(tS, vUv).a, lit = 1.; if (d < 900.) { vec3 w = eye + rd * d; if (w.y < 0.) w.y /= ${SPEC.apparentDepth.toFixed(3)}; vec4 q = uKeyMat * vec4(w, 1.); vec3 c = q.xyz / q.w; float here = ${(KEY.near * KEY.far).toFixed(4)} / (${KEY.far.toFixed(4)} - c.z * ${(KEY.far - KEY.near).toFixed(4)}), near = here - .060 - .0020 * here;
+          ${Q.taps > 1 ? 'vec2 e = vec2(1.1, .45) / uMap; lit = .25 * (open(c.xy + e, near) + open(c.xy - e, near) + open(c.xy + vec2(-e.y, e.x), near) + open(c.xy + vec2(e.y, -e.x), near));' : 'lit = open(c.xy, near);'}
+          if (uDay > .01 && w.y < -.01) lit *= mix(1., .40 + 2.5 * min(caustic(w.xz + w.y * .4), 2.2), uDay * smoothstep(-.01, -.12, w.y)); }
+        gl_FragColor = vec4(lit, d, 0., 1.);
+        float vZ = rd.y < -.002 ? min(-eye.y / rd.y, 110.) : 110.; vec3 vP = eye + rd * vZ, V = normalize(-rd); vec2 g = slope(vP.xz); vec3 N = normalize(vec3(-g.x, 1., -g.y)); oA = vec4(g, keySeen(vP), froth(vP.xz, uFoam) + froth(vP.xz, uFoam2));
+        ${MIRRORED} float fly = 1.; if (uFlyD.z > .01) { ${INSECT} fly = fl; } oB = vec4(mir, fly); }` });
+  const pStill = lite && new T.ShaderMaterial({ depthFunc: T.AlwaysDepth, uniforms: { tS: uv1(null), tK: uv1(null), tS2: uv1(null), tK2: uv1(null), tL: uv1(null), uW: uv1(0), uP: uv1(new T.Vector4()), uSmall: uv1(new T.Vector2()) }, vertexShader: FULL,
+    fragmentShader: `varying vec2 vUv; uniform sampler2D tS, tK, tS2, tK2, tL; uniform float uW; uniform vec4 uP; uniform vec2 uSmall;
       void main(){ vec4 s = texture2D(tS, vUv); float d = s.a; gl_FragDepth = d > 900. ? 1. : clamp((uP.w / d - uP.z) * .5 + .5, 0., 1.); if (d > 900.) { gl_FragColor = vec4(0., 0., 0., 1000.); return; }
-        vec3 k = texture2D(tK, vUv).rgb; if (uW > 0.) { s.rgb = mix(s.rgb, texture2D(tS2, vUv).rgb, uW); k = mix(k, texture2D(tK2, vUv).rgb, uW); } vec3 w = (uCam * vec4((vUv * 2. - 1.) / uP.xy * d, -d, 1.)).xyz; if (w.y < 0.) w.y /= ${SPEC.apparentDepth.toFixed(3)};
-        if (max(k.r, max(k.g, k.b)) > .0004) { vec4 q = uKeyMat * vec4(w, 1.); vec3 c = q.xyz / q.w; float here = ${(KEY.near * KEY.far).toFixed(4)} / (${KEY.far.toFixed(4)} - c.z * ${(KEY.far - KEY.near).toFixed(4)}), eps = .060 + .0020 * here;
-          vec2 tx = c.xy * uMap - .5, f = fract(tx); vec4 z = ${(KEY.near * KEY.far).toFixed(4)} / (${KEY.far.toFixed(4)} - far4(ivec2(floor(tx))) * ${(KEY.far - KEY.near).toFixed(4)}), t = step(here - eps, z); f = smoothstep(0., 1., f); k *= mix(mix(t.x, t.y, f.x), mix(t.z, t.w, f.x), f.y);
-          if (uDay > .01 && w.y < -.01) k *= mix(1., .40 + 2.5 * min(caustic(w.xz + w.y * .4), 2.2), uDay * smoothstep(-.01, -.12, w.y)); }
-        gl_FragColor = vec4(s.rgb + k, d); }` });
+        vec3 k = texture2D(tK, vUv).rgb; if (uW > 0.) { s.rgb = mix(s.rgb, texture2D(tS2, vUv).rgb, uW); k = mix(k, texture2D(tK2, vUv).rgb, uW); }
+        vec2 l = texture2D(tL, vUv).rg; if (abs(l.y - d) > .012 * d + .012) { ivec2 b = ivec2(floor(vUv * uSmall - .5)), top = ivec2(uSmall) - 1; float best = 1e9; for (int i = 0; i < 4; i++) { vec2 q = texelFetch(tL, clamp(b + ivec2(i & 1, i >> 1), ivec2(0), top), 0).rg; float e = abs(q.y - d); if (e < best) { best = e; l = q; } } }      // at an edge: the light of whichever neighbour lies on the same thing
+        gl_FragColor = vec4(s.rgb + k * l.x, d); }` });
+  // the still picture, refined over the next second: shading in the creases, and the average of several views a fraction of a pixel apart, which smooths every edge
+  const pCrease = lite && new T.ShaderMaterial({ depthTest: false, depthWrite: false, transparent: true, blending: T.CustomBlending, blendSrc: T.ZeroFactor, blendDst: T.SrcColorFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor, uniforms: { tO: uv1(null) }, vertexShader: FULL, fragmentShader: 'layout(location = 1) out highp vec4 o1; varying vec2 vUv; uniform sampler2D tO; void main(){ gl_FragColor = vec4(vec3(texture2D(tO, vUv).r), 1.); o1 = vec4(1.); }' });
+  const pAdd = lite && new T.ShaderMaterial({ depthTest: false, depthWrite: false, transparent: true, blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor, uniforms: { tA: uv1(null), tB: uv1(null), tO: uv1(null), uN: uv1(1) }, vertexShader: FULL, fragmentShader: 'layout(location = 1) out highp vec4 o1; varying vec2 vUv; uniform sampler2D tA, tB, tO; uniform float uN; void main(){ gl_FragColor = vec4(texture2D(tA, vUv).rgb * texture2D(tO, vUv).r, 1. / uN); o1 = vec4(texture2D(tB, vUv).rgb, 1. / uN); }' });
   // point 5: thin fog. Light only shows in it where a beam crosses it.
   const pVol = pass(SUN + IGN + `uniform sampler2D tD; uniform mat4 uInv; uniform vec3 uEye, uAmb; uniform float uDens; 
     void main(){ float dist = texture2D(tD, vUv).a; vec4 f = uInv * vec4(vUv * 2. - 1., 1., 1.); vec3 rd = normalize(f.xyz / f.w - uEye); vec3 fw = normalize((uInv * vec4(0., 0., 1., 1.)).xyz / (uInv * vec4(0., 0., 1., 1.)).w - uEye); float end = min(dist / max(dot(rd, fw), .2), 16.);
@@ -532,13 +548,17 @@ export async function start(canvas, hooks = {}) {
     void main(){ vec4 c = texture2D(tD, vUv); float k = coc(min(c.a, 60.)); vec3 s = min(c.rgb, vec3(3.)); float w = 1.; if (k > .02) { float a = ign(gl_FragCoord.xy) * 6.283, R_ = k * .0115; for (int i = 0; i < ${Q.blur || 1}; i++) { float f = sqrt((float(i) + .5) / ${Q.blur || 1}.), t = a + float(i) * 2.39996; vec4 q = texture2D(tD, vUv + vec2(cos(t) / uAspect, sin(t)) * f * R_); float g = smoothstep(-.9, -.1, q.a - c.a) * (1. + 1.5 * step(.8, dot(q.rgb, vec3(.4)))); s += min(q.rgb, vec3(3.)) * g; w += g; } } gl_FragColor = vec4(s / w, k); }`, { tD: uv1(null), uTexel: uv1(new T.Vector2()), uAspect: uv1(1), uNear: uv1(1.9), uFar: uv1(5.6) });
   const pLay = pass('uniform sampler2D tS; void main(){ vec4 s = texture2D(tS, vUv); gl_FragColor = vec4(s.rgb, smoothstep(.06, .34, s.a)); }', { tS: uv1(null) }); Object.assign(pLay, { transparent: true, blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor });
   // AgX, exposure, darker edges, warm light and cool shade
-  const pOut = pass(T.ShaderChunk.common + '\n' + T.ShaderChunk.tonemapping_pars_fragment + '\n' + IGN + `uniform sampler2D tD, tV, tG; uniform vec2 uTexel, uCentre; uniform float uT, uBloom, uAspect, uDay, uSat;
-    void main(){ vec3 c = texture2D(tD, vUv).rgb; ${lite ? '' : 'vec4 v = vec4(0.); for (int x = 0; x < 2; x++) for (int y = 0; y < 2; y++) v += texture2D(tV, vUv + (vec2(x, y) * 2. - 1.) * uTexel * 1.1); v *= .25; c = c * v.a + v.rgb;'}
-      if (uBloom > 0.) c += texture2D(tG, vUv).rgb * uBloom / max(toneMappingExposure, .001);
+  const GRADE = `vec3 grade(vec3 c){ float gx = max(c.g - max(c.r, c.b), 0.) * (1. - uDay); c += vec3(.30, -.62, -.02) * gx; float l = dot(c, vec3(.2126, .7152, .0722)); c = max(mix(vec3(l), c, uSat), 0.); c = AgXToneMapping(c); l = dot(c, vec3(.2126, .7152, .0722)); c = max(mix(vec3(l), c, mix(1.38, 1.18, uDay)), 0.); c = pow(c, vec3(mix(1.07, 1.58, uDay))); float tl = dot(c, vec3(.2126, .7152, .0722)); c *= mix(vec3(1.), mix(vec3(.86, 1.00, 1.10), vec3(1.07, 1.01, .88), smoothstep(.02, .45, tl)), .8 * uDay);
+      return mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1. / 2.4)) - .055, step(.0031308, c)); }`, NL = 48, LK = `const float LK = ${Math.log2(.01).toFixed(5)}, LL = ${(Math.log2(24.01) - Math.log2(.01)).toFixed(5)}; `;
+  const LOOKED = LK + `vec3 looked(vec3 c){ vec3 x = clamp((log2(c + .01) - LK) / LL, 0., 1.) * ${NL - 1}.; float z = min(floor(x.b), ${NL - 2}.); vec2 u = vec2((z * ${NL}. + x.r + .5) / ${NL * NL}., (x.g + .5) / ${NL}.); return mix(texture2D(tL, u).rgb, texture2D(tL, u + vec2(${(1 / NL).toFixed(5)}, 0.)).rgb, x.b - z); }`;
+  const pOut = pass(T.ShaderChunk.common + '\n' + T.ShaderChunk.tonemapping_pars_fragment + '\n' + IGN + `uniform sampler2D tD, tV, tG, tL; uniform vec2 uTexel, uCentre; uniform float uT, uBloom, uAspect, uDay, uSat; ${lite ? LOOKED : GRADE}
+    void main(){ vec3 c = texture2D(tD, vUv).rgb; ${lite ? 'vec4 v = texture2D(tG, vUv); c = c * v.a + v.rgb;' : `vec4 v = vec4(0.); for (int x = 0; x < 2; x++) for (int y = 0; y < 2; y++) v += texture2D(tV, vUv + (vec2(x, y) * 2. - 1.) * uTexel * 1.1); v *= .25; c = c * v.a + v.rgb;
+      if (uBloom > 0.) c += texture2D(tG, vUv).rgb * uBloom / max(toneMappingExposure, .001);`}
       vec2 q = (vUv - uCentre) * vec2(min(uAspect, 1.6) / 1.25, 1.05); float vg = smoothstep(.20, .98, length(q)); c *= mix(1., mix(.26, .56, uDay), vg);
-      float gx = max(c.g - max(c.r, c.b), 0.) * (1. - uDay); c += vec3(.30, -.62, -.02) * gx; float l = dot(c, vec3(.2126, .7152, .0722)); c = max(mix(vec3(l), c, uSat), 0.); c = AgXToneMapping(c); l = dot(c, vec3(.2126, .7152, .0722)); c = max(mix(vec3(l), c, mix(1.38, 1.18, uDay)), 0.); c = pow(c, vec3(mix(1.07, 1.58, uDay))); float tl = dot(c, vec3(.2126, .7152, .0722)); c *= mix(vec3(1.), mix(vec3(.86, 1.00, 1.10), vec3(1.07, 1.01, .88), smoothstep(.02, .45, tl)), .8 * uDay);
-      c = mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1. / 2.4)) - .055, step(.0031308, c)); c += (ign(gl_FragCoord.xy + fract(uT) * 61.) - .5) * (.011 - .005 * uDay); gl_FragColor = vec4(c, ${smooth ? 'dot(c, vec3(.299, .587, .114))' : '1.'}); }`,
-    { toneMappingExposure: uv1(1), tD: uv1(null), tV: uv1(null), tG: uv1(null), uTexel: uv1(new T.Vector2()), uCentre: uv1(new T.Vector2(.52, .52)), uT: U.uT, uBloom: uv1(SPEC.bloomAmount), uAspect: uv1(1), uDay: U.uDay, uSat: uv1(1) });
+      c = ${lite ? 'looked(c)' : 'grade(c)'}; c += (ign(gl_FragCoord.xy + fract(uT) * 61.) - .5) * (.011 - .005 * uDay); gl_FragColor = vec4(c, ${smooth ? 'dot(c, vec3(.299, .587, .114))' : '1.'}); }`,
+    { toneMappingExposure: uv1(1), tL: uv1(null), tD: uv1(null), tV: uv1(null), tG: uv1(null), uTexel: uv1(new T.Vector2()), uCentre: uv1(new T.Vector2(.52, .52)), uT: U.uT, uBloom: uv1(SPEC.bloomAmount), uAspect: uv1(1), uDay: U.uDay, uSat: uv1(1) });
+  const lutRT = lite && rt(), pLut = lite && pass(T.ShaderChunk.common + '\n' + T.ShaderChunk.tonemapping_pars_fragment + `\nuniform float uDay, uSat; ${GRADE} ${LK} void main(){ vec2 p = floor(gl_FragCoord.xy); vec3 x = vec3(mod(p.x, ${NL}.), p.y, floor(p.x / ${NL}.)) / ${NL - 1}.; gl_FragColor = vec4(grade(exp2(x * LL + LK) - .01), 1.); }`, { toneMappingExposure: pOut.uniforms.toneMappingExposure, uDay: U.uDay, uSat: pOut.uniforms.uSat });
+  const sumRT = lite && rt(), pSum = lite && pass(`uniform sampler2D tV, tG; uniform vec2 uTexel; uniform float uBloom; void main(){ vec4 v = vec4(0., 0., 0., 1.); ${Q.beams ? 'v = vec4(0.); for (int x = 0; x < 2; x++) for (int y = 0; y < 2; y++) v += .25 * texture2D(tV, vUv + (vec2(x, y) * 2. - 1.) * uTexel * 1.1);' : ''} if (uBloom > 0.) v.rgb += texture2D(tG, vUv).rgb * uBloom; gl_FragColor = v; }`, { tV: uv1(null), tG: uv1(null), uTexel: uv1(new T.Vector2()), uBloom: uv1(0) }); if (lite) lutRT.setSize(NL * NL, NL); let lutFor = '';
   const pAA = pass(`uniform sampler2D tD; uniform vec2 uTexel; void main(){ vec2 p = uTexel; vec4 m = texture2D(tD, vUv); float nw = texture2D(tD, vUv + vec2(-1., 1.) * p).a, ne = texture2D(tD, vUv + p).a, sw = texture2D(tD, vUv - p).a, se = texture2D(tD, vUv + vec2(1., -1.) * p).a; float lo = min(m.a, min(min(nw, ne), min(sw, se))), hi = max(m.a, max(max(nw, ne), max(sw, se)));
       if (hi - lo < max(.035, hi * .11)) { gl_FragColor = vec4(m.rgb, 1.); return; } vec2 d = vec2((sw + se) - (nw + ne), (nw + sw) - (ne + se)); d.x = -((nw + ne) - (sw + se)); d.y = ((nw + sw) - (ne + se)); float rd = max((nw + ne + sw + se) * .03125, .0078); d = clamp(d / (min(abs(d.x), abs(d.y)) + rd), -8., 8.) * p;
       vec3 a = .5 * (texture2D(tD, vUv + d * (1. / 3. - .5)).rgb + texture2D(tD, vUv + d * (2. / 3. - .5)).rgb); vec4 b1 = texture2D(tD, vUv - d * .5), b2 = texture2D(tD, vUv + d * .5); vec3 b = a * .5 + .25 * (b1.rgb + b2.rgb); float lb = dot(b, vec3(.299, .587, .114)); gl_FragColor = vec4(lb < lo || lb > hi ? a : b, 1.); }`, { tD: uv1(null), uTexel: uv1(new T.Vector2()) });
@@ -583,13 +603,13 @@ export async function start(canvas, hooks = {}) {
   // -------------------------------------------------------------------------
   // Camera and size
   // -------------------------------------------------------------------------
-  let baked = '', fade = null, quality = clamp(+qs.get('q') || hooks.size || 1, .2, 2), wide = 1.6, sx = 1, kw = 1, size = [0, 0]; const frogAt = V3(1.36, .2, 2.26), look0 = V3(0, 0, 0), par = { x: 0, y: 0, tx: 0, ty: 0 };
+  let timing = false, baked = '', polished = 0, strip = 0, fade = null, quality = clamp(+qs.get('q') || 1, .05, 1), most = 1, wide = 1.6, sx = 1, kw = 1, size = [0, 0]; const frogAt = V3(1.36, .2, 2.26), look0 = V3(0, 0, 0), par = { x: 0, y: 0, tx: 0, ty: 0 };
   function resize() {
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; wide = w / h; cam.aspect = wide;
     kw = clamp((wide - .46) / .95); cam.fov = lerp(60, 45, kw); sx = lerp(.62, 1, kw);
-    const budget = Math.min(Q.px, small ? .85e6 : 9e9) * quality, want = Math.min(devicePixelRatio || 1, 2) * (devicePixelRatio > 1.4 ? 1 : 1.2), sc = Math.min(want, Math.sqrt(budget / (w * h))) ;
+    most = Math.min(Q.px, w * h * Math.min(devicePixelRatio || 1, Q.dpr) ** 2); const sc = Math.sqrt(most * quality / (w * h));
     const W_ = Math.max(2, Math.round(w * sc)), H_ = Math.max(2, Math.round(h * sc)); if (size[0] === W_ && size[1] === H_) { cam.updateProjectionMatrix(); return; } size = [W_, H_];
-    renderer.setPixelRatio(1); renderer.setSize(W_, H_, false); const S = (r, k) => r.setSize(Math.max(2, W_ * k | 0), Math.max(2, H_ * k | 0)); S(A0, 1); if (lite) { S(K0.pic, 1); S(K0.mir, Q.mirror); K0.pic.scissorTest = false; if (K1) { K1.pic.dispose(); K1.mir.dispose(); K1 = null; } } fade = null; baked = ''; S(litRT, lite ? .01 : 1); S(B0, 1); S(ldr, 1); S(refl, Q.mirror); if (!lite) { S(aoRT, .5); S(aoBlur, .5); S(volRT, .5); S(softRT, .5); } down.forEach((r, i) => S(r, (lite ? .25 : .5) / 2 ** i)); up.forEach((r, i) => S(r, (lite ? .25 : .5) / 2 ** i)); cam.updateProjectionMatrix();
+    renderer.setPixelRatio(1); renderer.setSize(W_, H_, false); const S = (r, k) => r.setSize(Math.max(2, W_ * k | 0), Math.max(2, H_ * k | 0)); S(A0, 1); if (lite) { S(K0.pic, 1); S(K0.mir, Q.mirror); K0.pic.scissorTest = false; S(spare, 1); spare.scissorTest = false; S(lowRT, Math.min(.5, Math.sqrt(.42e6 / (W_ * H_)))); S(aoRT, .5); S(aoBlur, .5); if (Q.beams) S(volRT, .25); if (K1) { K1.pic.dispose(); K1.mir.dispose(); K1 = null; } } fade = null; baked = ''; polished = 0; S(litRT, lite ? .01 : 1); S(B0, 1); S(ldr, 1); S(refl, Q.mirror); if (!lite) { S(aoRT, .5); S(aoBlur, .5); S(volRT, .5); S(softRT, .5); } { const k = lite ? Math.min(.25, Math.sqrt(.13e6 / (W_ * H_))) : .5; down.forEach((r, i) => S(r, k / 2 ** i)); up.forEach((r, i) => S(r, k / 2 ** i)); if (lite) S(sumRT, k); } cam.updateProjectionMatrix();
     lotus.position.x = lotusAt.x = lerp(-.66, -1.16, kw); lotus.position.z = lotusAt.z = lerp(1.02, 1.16, kw); stem.position.x = lotusAt.x; stem.position.z = lotusAt.z; logG.position.set(lerp(1.62, 2.72, kw), -.012, lerp(-2.1, -1.42, kw)); floats.scale.setScalar(lerp(.92, 1.16, kw)); moonAt.x = lerp(.16, .325, kw);
     perch.position.set(lerp(1.06, 1.72, kw), lerp(.0, .0, kw), lerp(2.02, 2.30, kw)); perch.rotation.y = .10; perch.scale.setScalar(lerp(.86, 1, kw)); scene.updateMatrixWorld(true);
     { const fx = perch.position.x - .44 * perch.scale.x, fz = perch.position.z + .03, moved = Math.hypot(frogAt.x - fx, frogAt.z - fz) > 1e-4; frogAt.set(fx, rockAt(fx, fz), fz); if (!rig || moved) buildRig(); }
@@ -708,19 +728,29 @@ export async function start(canvas, hooks = {}) {
   }
   const fb = t => renderer.properties.get(t).__webglFramebuffer;
   const PARTS = 4, lamp = new T.Camera(); lamp.layers.set(5);          // a camera that sees nothing: drawing with it only refreshes the shadows
-  const shade = () => { renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(refl); renderer.render(scene, lamp); G.uShadow.value = key.shadow.map.texture; G.uKeyMat.value.copy(key.shadow.matrix); };
-  function bakePic(k, part = 0, parts = 1) {                       // the still things, whole or one strip at a time
-    const h = k.pic.height; k.pic.scissorTest = parts > 1; k.pic.scissor.set(0, Math.floor(h * part / parts), k.pic.width, Math.ceil(h / parts) + 1);
-    renderer.shadowMap.needsUpdate = true; casters.layers.set(1); cam.layers.set(1); U.uStill.value = 1; sky.visible = false; renderer.setRenderTarget(k.pic); renderer.setClearColor(0, 1000); renderer.clear(); renderer.render(scene, cam); sky.visible = true; U.uStill.value = 0; cam.layers.set(0); casters.layers.set(0);
+  const shade = () => { useMap('live'); renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(refl); renderer.render(scene, lamp); G.uShadow.value = key.shadow.map.texture; G.uKeyMat.value.copy(key.shadow.matrix); };
+  // the still things have a finer shadow map of their own, drawn again only when the light or the pads have moved
+  const maps = { live: [null, new T.Vector2(Q.shadow, Q.shadow), new T.Matrix4()], still: [null, new T.Vector2(Q.still || 1, Q.still || 1), new T.Matrix4()] }; let stillFor = '', mapNow = 'live';
+  const useMap = n => { if (n === mapNow) return; const m = key.shadow; maps[mapNow][0] = m.map; maps[mapNow][2].copy(m.matrix); mapNow = n; m.map = maps[n][0]; m.mapSize.copy(maps[n][1]); m.matrix.copy(maps[n][2]); };      // the matrix belongs to its map
+  const asStill = (target, view, paint) => { useMap('still'); const want = stir + day.toFixed(4) + perch.position.x.toFixed(3) + kw.toFixed(3); renderer.shadowMap.needsUpdate = stillFor !== want || !key.shadow.map; stillFor = want; casters.layers.set(1); view.layers.set(1); renderer.setRenderTarget(target); paint(); renderer.render(scene, view); view.layers.set(0); casters.layers.set(0); useMap('live'); };
+  function bakePic(k, part = 0, parts = 1, to = k.pic) {           // whole, or one strip at a time
+    const h = to.height; to.scissorTest = parts > 1; to.scissor.set(0, Math.floor(h * part / parts), to.width, Math.ceil(h / parts) + 1); U.uStill.value = 1; sky.visible = false; asStill(to, cam, () => { renderer.setClearColor(0, 1000); renderer.clear(); }); sky.visible = true; U.uStill.value = 0; if (part === parts - 1) to.scissorTest = false;
+    if (to === k.pic && part === parts - 1) { creases(k); run(pCrease, k.pic); }
   }
-  function bakeMir(k) {
-    renderer.shadowMap.needsUpdate = true; casters.layers.set(1); aimMirror(); U.uMirror.value = 1; U.uRefl.value = null; mirrorCam.layers.set(1); renderer.setRenderTarget(k.mir); renderer.setClearColor(0, 1); renderer.clear(); renderer.render(scene, mirrorCam); mirrorCam.layers.set(0); U.uMirror.value = 0; casters.layers.set(0);
+  function creases(k) { const u = pAO.uniforms; u.tD.value = k.pic.textures[0]; u.uProj.value.set(cam.projectionMatrix.elements[0], cam.projectionMatrix.elements[5]); u.uTexel.value.set(1 / k.pic.width, 1 / k.pic.height); run(pAO, aoRT); pAOB.uniforms.tA.value = aoRT.texture; pAOB.uniforms.uTexel.value.set(1 / aoRT.width, 1 / aoRT.height); run(pAOB, aoBlur); pCrease.uniforms.tO.value = pAdd.uniforms.tO.value = aoBlur.texture; }
+  function bakeMir(k) { aimMirror(); U.uMirror.value = 1; U.uRefl.value = null; asStill(k.mir, mirrorCam, () => { renderer.setClearColor(0, 1); renderer.clear(); }); U.uMirror.value = 0; }
+  const STRIPS = 3, near_ = (i, b) => { let f = 1, r_ = 0; while (i > 0) { f /= b; r_ += f * (i % b); i = Math.floor(i / b); } return r_ - .5; };
+  function polish() {                                             // one strip of one more view per frame, each a fraction of a pixel aside, averaged in
+    const e = cam.projectionMatrix.elements, x = e[8], y = e[9]; if (strip === 0 && polished === 0) creases(K0); e[8] += near_(polished + 1, 2) * 2 / size[0]; e[9] += near_(polished + 1, 3) * 2 / size[1]; bakePic(K0, strip, STRIPS, spare); e[8] = x; e[9] = y;
+    if (++strip === STRIPS) { strip = 0; polished++; const u = pAdd.uniforms; u.tA.value = spare.textures[0]; u.tB.value = spare.textures[1]; u.uN.value = polished + 1; run(pAdd, K0.pic); if (polished === Q.polish) spare.dispose(); }      // its memory goes back until the next change
   }
   // Keeps the kept picture right. For the change between day and night the other one is painted first, a strip per frame, and then the two are blended.
   function keepUp() {
-    const was = day; if (fade && fade.stir !== stir) { setTime(fade.from); bakePic(K0); bakeMir(K0); baked = bakeKey(); if (fade.n > PARTS) { setTime(fade.to); bakePic(K1); bakeMir(K1); fade.key = bakeKey(); } else fade.n = 0; setTime(was); fade.stir = stir; return true; }
-    if (fade) { if (fade.n > PARTS) return false; setTime(fade.to); if (fade.n < PARTS) bakePic(K1, fade.n, PARTS); else { bakeMir(K1); fade.key = bakeKey(); } setTime(was); fade.n++; return true; }
-    if (baked === bakeKey()) return false; bakePic(K0); bakeMir(K0); baked = bakeKey(); return true;
+    const was = day, whole = k => { bakePic(k); bakeMir(k); return bakeKey(); };
+    if (fade && fade.stir !== stir) { setTime(fade.from); baked = whole(K0); if (fade.n > PARTS) { setTime(fade.to); fade.key = whole(K1); } else fade.n = 0; setTime(was); fade.stir = stir; polished = strip = 0; return true; }
+    if (fade) { if (fade.n > PARTS) return false; setTime(fade.to); if (fade.n < PARTS) bakePic(K1, fade.n, PARTS); else { bakeMir(K1); fade.key = bakeKey(); } setTime(was); fade.n++; polished = strip = 0; return true; }
+    if (baked === bakeKey()) { if (polished < Q.polish && !timing && !stir) polish(); return false; }
+    baked = whole(K0); polished = strip = 0; return true;
   }
   let stir = 0, stirAt = -9, sum0 = 0;
   const settle = () => {                                          // light levels: have the pads been pushed lately?
@@ -732,8 +762,9 @@ export async function start(canvas, hooks = {}) {
     const both = all || drawn++ < 2, lively = lite && (rig.busy || dragOn || fade); let doMirror = both || drawn % (lively ? 2 : Q.mirrorEvery) === 1; const doShadow = both || drawn % (lively ? 2 : Q.shadowEvery) === 0, night = 1 - day;
     if (!lite) { par.x += (par.tx - par.x) * .05; par.y += (par.ty - par.y) * .05; } const pitch = lerp(34.5, 26.5, kw) * Math.PI / 180;
     cam.position.set(eye0.x + par.x * .16, lerp(2.5, eye0.y, kw) + par.y * .07, lerp(5.05, eye0.z, kw)); look0.set(cam.position.x * .35, cam.position.y - Math.sin(pitch) * 4, cam.position.z - Math.cos(pitch) * 4); cam.lookAt(look0); cam.updateMatrixWorld(); pSoft.uniforms.uFar.value = lerp(6.6, 5.4, kw); if (doMirror) aimMirror();
+    if (lite && all && (calm || qs.has('still')) && !timing) { keepUp(); while (polished < Q.polish && !fade) polish(); }
     G.uRes.value.set(...size); G.uPx.value = size[1] * cam.projectionMatrix.elements[5] * .5; const pj = [cam.projectionMatrix.elements[0], cam.projectionMatrix.elements[5]]; W.uProj.value.set(...pj);
-    if (lite) { const redo = keepUp(); if (redo || doShadow) shade(); if (redo) { doMirror = true; aimMirror(); } } else renderer.shadowMap.needsUpdate = doShadow; const blend = fade && fade.n > PARTS ? clamp((day - fade.from) / (fade.to - fade.from)) : 0; if (lite ? !causRT.made : day > .01) { causRT.made = true; run(pCaus, causRT); }
+    if (lite) { const redo = keepUp(); if (redo || doShadow || !key.shadow.map) shade(); if (redo) { doMirror = true; aimMirror(); } } else renderer.shadowMap.needsUpdate = doShadow; const blend = fade && fade.n > PARTS ? clamp((day - fade.from) / (fade.to - fade.from)) : 0; if (lite ? !causRT.made : day > .01) { causRT.made = true; run(pCaus, causRT); }
     // mirror image for puddles and pond; insects only show in it near the surface (point 25)
     W.uFly.value.copy(fly.position); W.uFlyD.value.set(Math.sin(fly.rotation.y), Math.cos(fly.rotation.y), .62 * (1 - ease(.14, .46, fly.position.y))); if (doMirror) { flyBody.visible = false; fishMesh.visible = false; deepOnly.forEach(q => q.visible = false); tiny.forEach(q => q.visible = false); U.uMirror.value = 1; U.uRefl.value = null;
     renderer.setRenderTarget(refl);
@@ -741,12 +772,16 @@ export async function start(canvas, hooks = {}) {
     if (!lite) { renderer.setClearColor(0, 1); renderer.clear(); } renderer.render(scene, mirrorCam); G.uShadow.value = key.shadow.map.texture; G.uKeyMat.value.copy(key.shadow.matrix); if (!lite) { wings.visible = false; const dv = drop.visible; drop.visible = false; G.uPx.value *= .55; renderer.render(glass, mirrorCam); G.uPx.value /= .55; wings.visible = true; drop.visible = dv; } U.uMirror.value = 0; }
     U.uRefl.value = refl.texture; flyBody.visible = true; fishMesh.visible = true; deepOnly.forEach(q => q.visible = true); tiny.forEach(q => q.visible = true);
     if (!lite) sky.visible = false; renderer.setRenderTarget(A0); renderer.setClearColor(0, 1000); renderer.clear();
-    if (lite) { const e = cam.projectionMatrix.elements; pStill.uniforms.uP.value.set(e[0], e[5], e[10], e[14]); const q = pStill.uniforms; q.uCam.value.copy(cam.matrixWorld); q.tS.value = K0.pic.textures[0]; q.tK.value = K0.pic.textures[1]; q.uW.value = blend; q.tS2.value = (blend ? K1 : K0).pic.textures[0]; q.tK2.value = (blend ? K1 : K0).pic.textures[1]; run(pStill, A0); }
+    if (lite) { const e = cam.projectionMatrix.elements, q = pStill.uniforms, l = pLow.uniforms; q.uP.value.set(e[0], e[5], e[10], e[14]); l.uP.value.copy(q.uP.value); l.uCam.value.copy(cam.matrixWorld); l.tS.value = K0.pic.textures[0]; run(pLow, lowRT); q.tL.value = lowRT.textures[0]; W.uLowA.value = lowRT.textures[1]; W.uLowB.value = lowRT.textures[2]; q.uSmall.value.set(lowRT.width, lowRT.height);
+      q.tS.value = K0.pic.textures[0]; q.tK.value = K0.pic.textures[1]; q.uW.value = blend; q.tS2.value = (blend ? K1 : K0).pic.textures[0]; q.tK2.value = (blend ? K1 : K0).pic.textures[1]; run(pStill, A0); }
     renderer.render(scene, cam); sky.visible = true; if (!lite && key.shadow.map) G.uKeyMat.value.copy(key.shadow.matrix);
     const t2 = (r, v) => v.set(1 / r.width, 1 / r.height);
     if (lite) {                                                                                       // four full-size steps instead of fifteen: scene, water, the glassy things, and the finish
-      G.uScene.value = dropU.uSee.value = A0.texture; renderer.setRenderTarget(B0); renderer.render(waterScene, cam); renderer.render(glass, cam); const glow_ = night > .02;
-      if (glow_) bloom(); pOut.uniforms.uBloom.value = glow_ ? SPEC.bloomAmount * ease(0, .35, night) : 0; pOut.uniforms.tG.value = glow_ ? up[0].texture : null; pOut.uniforms.tD.value = B0.texture; pOut.uniforms.uAspect.value = wide;
+      G.uScene.value = dropU.uSee.value = A0.texture; renderer.setRenderTarget(B0); renderer.render(waterScene, cam); renderer.render(glass, cam); const glow_ = Q.glow || night > .02;
+      const g = pSum.uniforms; if (Q.beams) { const v = pVol.uniforms; v.tD.value = B0.texture; v.uInv.value.copy(cam.projectionMatrix).multiply(cam.matrixWorldInverse).invert(); v.uEye.value.copy(cam.position); run(pVol, volRT); g.tV.value = volRT.texture; t2(volRT, g.uTexel.value); }
+      if (glow_) bloom(); g.uBloom.value = glow_ ? SPEC.bloomAmount * (Q.glow ? 1 : ease(0, .35, night)) / Math.max(pOut.uniforms.toneMappingExposure.value, .001) : 0; g.tG.value = glow_ ? up[0].texture : null; run(pSum, sumRT);
+      const look = day.toFixed(4) + pOut.uniforms.toneMappingExposure.value.toFixed(4) + pOut.uniforms.uSat.value.toFixed(3); if (look !== lutFor) { lutFor = look; run(pLut, lutRT); }
+      pOut.uniforms.tL.value = lutRT.texture; pOut.uniforms.tG.value = sumRT.texture; pOut.uniforms.tD.value = B0.texture; pOut.uniforms.uAspect.value = wide;
       if (smooth) { run(pOut, ldr); pAA.uniforms.tD.value = ldr.texture; t2(ldr, pAA.uniforms.uTexel.value); run(pAA, null); } else run(pOut, null); return;
     }
     pAO.uniforms.tD.value = A0.textures[0]; pAO.uniforms.uProj.value.set(...pj); t2(A0, pAO.uniforms.uTexel.value); run(pAO, aoRT); pAOB.uniforms.tA.value = aoRT.texture; t2(aoRT, pAOB.uniforms.uTexel.value); run(pAOB, aoBlur);
@@ -767,33 +802,40 @@ export async function start(canvas, hooks = {}) {
     const g = renderer.getContext(); if (!lite || g.getExtension('KHR_parallel_shader_compile')) return renderer.compileAsync(scene, cam);
     const seen = new Set(), jobs = [], want = (x, c, home, m = x.material) => { if (!seen.has(m)) { seen.add(m); jobs.push([x, c, home, m]); } };
     scene.traverse(x => { if (x.isMesh && x.material.visible && !x.userData.skip) want(x, cam, scene); }); want(leaves[0], cam, scene, padLive);
-    want(water, cam, waterScene); glass.traverse(x => { if (x.material) want(x, cam, glass); }); for (const m of [pCaus, pStill, pMix, pOut, ...(smooth ? [pAA] : []), pBright, pDown, pUp]) want(quad, fc, flat, m);
+    want(water, cam, waterScene); glass.traverse(x => { if (x.material) want(x, cam, glass); }); for (const m of [pCaus, pLow, pStill, pCrease, pAdd, pAO, pAOB, ...(Q.beams ? [pVol] : []), pMix, pLut, pSum, pOut, ...(smooth ? [pAA] : []), pBright, pDown, pUp]) want(quad, fc, flat, m);
     for (const [x, c, home, m] of jobs) { const was = x.material; x.material = m; renderer.compile(x, c, home); x.material = was; const p = renderer.info.programs.at(-1); if (p) g.getProgramParameter(p.program, g.LINK_STATUS); await new Promise(r => setTimeout(r)); if (stopped || g.isContextLost()) throw new Error('graphics reset while getting ready'); }
   }
-  let target = hooks.day ? 1 : 0, raf = 0, last = 0, slow = 0, count = 0, first = 0, tuned = 0, stopped = false;
-  setTime(target); resize(); const watchSize = new ResizeObserver(() => { if (stopped) return; resize(); if (calm) draw(true); }); watchSize.observe(canvas);
+  let target = hooks.day ? 1 : 0, raf = 0, last = 0, slow = 0, count = 0, first = 0, tuned = 0, stopped = false, pace = Q.fps || 60; const fixed = qs.has('q') || qs.has('still');
+  const budget = (fps = pace) => 740 / fps, least = () => clamp(Q.least / most, .05, 1);          // ms: a quarter of each frame is left free
+  const guess = () => { if (!fixed) quality = clamp((hooks.speed ?? 8) * 7e4 * 60 / pace / most, least(), 1); };
+  setTime(target); resize(); guess(); resize(); const watchSize = new ResizeObserver(() => { if (stopped) return; resize(); if (calm) draw(true); }); watchSize.observe(canvas);
   for (let i = 0, n = Math.round((+qs.get('at') || 2) * 30); i < n; i++) step(1 / 30);
   if (lite) { keepStill(); mirrorCam.layers.set(0); cam.layers.enableAll(); } renderer.setRenderTarget(A0); await prepare(); cam.layers.set(0); renderer.setRenderTarget(null);
   draw(true);
   const gl = renderer.getContext(), timer = gl.getExtension('EXT_disjoint_timer_query_webgl2'), asked = []; let gpu = 0, seen = 0;
   const ask = () => { if (!timer || asked.length > 3) return null; const q = gl.createQuery(); gl.beginQuery(timer.TIME_ELAPSED_EXT, q); return q; };
   const collect = () => { while (asked.length && gl.getQueryParameter(asked[0], gl.QUERY_RESULT_AVAILABLE)) { const q = asked.shift(), ms = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6; gl.deleteQuery(q); if (!gl.getParameter(timer.GPU_DISJOINT_EXT) && ms > 0 && ms < 400) { gpu = gpu ? lerp(gpu, ms, .1) : ms; seen++; } } };
-  // Sharpness is lowered only when frames are late and drawing is the reason, and only kept low if that helped.
-  let skip = 0, trial = null, rest = 0, pause = 6000, raiseAt = 300;
-  const setQuality = q => { quality = clamp(q, .35, 1.4); gpu = slow = seen = 0; skip = 4; resize(); };
-  const FLOOR = lite ? .40 : .62, LATE = Q.fps ? 50 : 25;       // smallest size this level goes to, and the frame time (ms) that is still too slow there
+  // Sharpness. The picture is drawn at the screen's own size, or as near to it as this chip manages in time. What counts is how long the chip needs,
+  // not how late the frames are: other programs make frames late too, and a smaller picture wouldn't help with that.
+  let skip = 0, load = 0, rest = 0, pause = 5000;
+  const setQuality = q => { quality = clamp(q, least(), 1); gpu = slow = seen = 0; skip = 4; resize(); };
   const weaker = to => { const w = hooks.weak; if (!w || level === 0 || qs.has('level')) return false; hooks.weak = null; w(to ?? level - 1); return true; };
-  const cost = () => { const px = new Uint8Array(4), see = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); draw(); see(); const t = performance.now(); draw(); draw(); see(); return (performance.now() - t) / 2; };
-  const wait = () => { rest = last + pause; pause = Math.min(pause * 2, 120000); slow = 0; };
-  function tune() {                                              // every 30 frames, or once a second
-    if (!slow) return;
-    if (trial) { const t = trial; trial = null; if (slow > t.slow * .96) { if (slow > LATE * 1.3 && cost() > LATE && weaker()) return; setQuality(t.q); wait(); return; } }      // it didn't help: go back, and wait before trying again
-    if (last < rest) return;
-    const aim = Q.fps ? 1000 / Q.fps : 16.7;
-    const late = slow > aim * 1.27, can = quality > FLOOR || (slow > LATE && level > 0 && hooks.weak); if (late && can && cost() < aim * .7) return wait();
-    if (late && quality > FLOOR) { trial = { slow, q: quality }; setQuality(Math.max(FLOOR - .01, quality * clamp(aim * .98 / slow, .5, .88))); }
-    else if (slow > LATE && quality <= FLOOR) weaker();
-    else if (slow < aim * (Q.fps ? 1.06 : .75) && (timer ? gpu && gpu < aim * (Q.fps ? .36 : .48) : false) && quality < 1.4 && count > raiseAt) { raiseAt = count + 300; setQuality(quality * 1.12); }
+  const cost = () => { const px = new Uint8Array(4), see = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); timing = true; draw(); see(); const t = performance.now(); draw(); draw(); see(); timing = false; return (performance.now() - t) / 2; };
+  function suit() {                                               // the size follows from the time it takes. Returns false when even the smallest is too slow
+    const share = budget() / load; if (share < 1 && quality <= least() * 1.02) { if (pace > 30 && level < 3) { pace = 30; return suit(); } return load < (level === 3 ? budget() * 1.15 : budget(30) * 1.4) || !weaker(); }
+    let q = clamp(quality * clamp(share * .96, .35, 3), least(), 1); if (pace > 30 && level < 3 && share < 1 && q < .6) { pace = 30; q = clamp(quality * clamp(budget() / load * .96, .35, 3), least(), 1); }
+    if (Math.abs(q / quality - 1) > .04) setQuality(q); return true;
+  }
+  function fit() {                                                // before the picture is shown
+    for (let i = 0; i < 4; i++) { load = Math.min(cost(), cost()); if (pace > 30 && level < 3 && quality < .6 && load > budget() * .78) pace = 30;      // sharp at 30 frames a second beats blurred at 60
+      const was = quality, b = budget(); if ((load < b && quality === 1) || (load < b && load > b * .78) || (load > b * 4 && quality <= least() * 1.02)) break; if (!suit()) return; if (quality === was) break; }
+    if (load > budget() * 1.2) suit();
+  }
+  function tune() {                                               // once a second
+    const aim = 1000 / pace, b = budget();
+    if (timer) { if (seen < 25) return; load = gpu; } else { if (last < rest || (slow < aim * 1.25 && quality === 1)) return; load = Math.min(cost(), cost()); slow = 0; }      // without a timer the only way to know is to stop and measure
+    if (load > b * 1.12) { suit(); pause = Math.min(pause * 2, 160000); rest = last + pause; }
+    else { if (load < b * .78 && quality < 1 && last > rest) setQuality(quality * clamp(b * .9 / load, 1, 1.5)); if (last > rest) { pause = Math.min(pause * 2, 160000); rest = last + pause; } }
   }
   // `hour` runs evenly from night (0) to day (1). The light follows it on a curve, because the eye sees the last bit of light fade much faster than the first.
   let hour = target; const lightAt = h => Math.pow(ease(0, 1, h), 2.1);
@@ -805,14 +847,14 @@ export async function start(canvas, hooks = {}) {
     if (fade && day === target) { if (day === fade.to) { [K0, K1] = [K1, K0]; baked = fade.key; } K1.pic.dispose(); K1.mir.dispose(); fade = null; }
   };
   const tick = t => {
-    raf = requestAnimationFrame(tick); const ms = t - last; if (Q.fps && ms < 1000 / Q.fps - 5) return; last = t; const dt = Math.min(.05, ms / 1000); if (document.hidden) return;
-    turn(dt);
-    step(dt); const q = ask(); draw(); if (q) { gl.endQuery(timer.TIME_ELAPSED_EXT); asked.push(q); } if (timer) collect();
-    if (fade || day !== target) { skip = 6; slow = gpu = 0; }      // don't judge the speed, or change the sharpness, in the middle of it
-    if (!first) first = t; if ((++count > 20 || t - first > 1800) && ms < 1500) { if (skip) skip--; else slow = slow ? lerp(slow, ms, ms > 60 ? .3 : .1) : ms; }
-    if (slow > 150 && t - first > 3200 && t > rest && level > 0) { const c = cost(); if (c > 60 && weaker(c > 200 ? 0 : level - 1)) return; if (c <= 60) wait(); }
-    if (slow && !skip && (count % 30 === 0 || t - tuned > 1000)) { tuned = t; tune(); }
+    raf = requestAnimationFrame(tick); const ms = t - last; if (ms < 1000 / pace - 5) return; last = t; const dt = Math.min(.05, ms / 1000); if (document.hidden) return;
+    turn(dt); const plain = !fade && day === target && (!lite || (!stir && baked && polished >= Q.polish));
+    step(dt); const q = plain && ask(); draw(); if (q) { gl.endQuery(timer.TIME_ELAPSED_EXT); asked.push(q); } if (timer) collect();
+    if (!plain) { skip = Math.max(skip, 4); slow = 0; }            // extra work is going on: this is no time to judge the speed or change the size
+    if (!first) first = t; count++; if (ms < 1500) { if (skip) skip--; else slow = slow ? lerp(slow, ms, ms > 60 ? .3 : .1) : ms; }
+    if (!fixed && slow && !skip && t - tuned > 1000) { tuned = t; if (slow > 150 && level > 0 && t > rest) { const c = Math.min(cost(), cost()); if (c > 60 && weaker(c > 200 ? 0 : level - 1)) return; if (c <= 60) { rest = t + pause; pause *= 2; slow = 0; } } tune(); }
   };
+  if (!fixed) fit(); if (calm) draw(true);
   if (!calm && !qs.has('still')) raf = requestAnimationFrame(t => { last = t; tick(t); });
   return {
     setDay(d) { target = d ? 1 : 0; if (calm || qs.has('still')) { hour = target; fade = null; setTime(target); draw(true); } },
@@ -823,6 +865,6 @@ export async function start(canvas, hooks = {}) {
     dive() { if (rig.busy) return false; if (calm) { hooks.found && hooks.found(); return true; } const q = perch.scale.x * lerp(.84, 1, kw); rig.dive(now, V3(frogAt.x - br(1.22, 1.34) * q, 0, frogAt.z - br(.12, .30)), V3(frogAt.x - .68 * q, 0, frogAt.z - br(.16, .26)), () => hooks.found && hooks.found()); return true; },
     frame(dt) { turn(dt); step(dt); draw(); }, aim(d) { target = d ? 1 : 0; },
     stop() { stopped = true; cancelAnimationFrame(raf); watchSize.disconnect(); renderer.dispose(); renderer.forceContextLoss(); },
-    advance(sec) { for (let i = 0, n = Math.round(sec * 60); i < n; i++) step(1 / 60); draw(true); }, get busy() { return rig.busy; }, rig: () => rig, koi, walk(sec) { for (let i = 0, n = Math.round(sec * 60); i < n; i++) step(1 / 60); }, seen(x, y, z) { const v = V3(x, y < 0 ? y * SPEC.apparentDepth : y, z).project(cam); return [v.x, v.y]; }, info: () => ({ level, quality, size, aim: Q.fps || 60, calls: renderer.info.render.calls, ms: slow, gpu, timer: !!timer, fly: fly.position.toArray(), duck: dk.x, day }), spec: SPEC
+    advance(sec) { for (let i = 0, n = Math.round(sec * 60); i < n; i++) step(1 / 60); draw(true); }, get busy() { return rig.busy; }, rig: () => rig, koi, walk(sec) { for (let i = 0, n = Math.round(sec * 60); i < n; i++) step(1 / 60); }, seen(x, y, z) { const v = V3(x, y < 0 ? y * SPEC.apparentDepth : y, z).project(cam); return [v.x, v.y]; }, info: () => ({ level, quality, size, aim: pace, load, polished, calls: renderer.info.render.calls, ms: slow, gpu, timer: !!timer, fly: fly.position.toArray(), duck: dk.x, day }), spec: SPEC
   };
 }

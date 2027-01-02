@@ -54,16 +54,18 @@ The main numbers sit together in `SPEC` at the top of `assets/main.js`.
 | Turtle | dry shell, wet edge near the waterline |
 | Dragonfly and flies | the dragonfly hovers, darts and stops. 26 flies, brightest with the sun behind them. Fireflies only at night |
 
-## Weak phones and laptops
+## Any screen, any speed
 
-The page times a few sums on the graphics chip, which takes a few hundredths of a second, and picks one of four levels. If that was too hopeful, it makes the picture smaller, then starts again one level lower and remembers that for two weeks.
+The page times a few sums on the graphics chip, which takes a few hundredths of a second, and picks one of four levels. Then it times the pond itself and draws it at the screen's own size, or as near to that as the chip manages in time. It keeps checking: a phone that gets hot goes a little softer, and sharp again when it cools. It measures the chip and not the frame rate, because other programs make frames late too and a smaller picture wouldn't help with that.
 
 | Level | For | What changes |
 | --- | --- | --- |
-| 3 | proper graphics chips | everything is drawn afresh in every frame |
-| 2 | most phones and thin laptops | the camera holds still. Floor, rocks, log and resting lily pads are painted once, at full quality; each frame adds only what moves, its shadows and the sunlight on the floor |
-| 1 | older phones | the same with fewer plants, smaller textures and 30 frames a second |
-| 0 | machines without real graphics | the same again, at a small picture size |
+| 3 | proper graphics cards | everything is drawn afresh in every frame |
+| 2 | laptops and fast phones | the camera holds still. Floor, rocks, log and resting lily pads are painted once, then refined over the next half second with ten more views a fraction of a pixel apart, which smooths every edge. Each frame adds only what moves, its shadows, and the light on the floor. Soft things (shadows, ripples, reflections) are worked out at half size, sharp things at full size |
+| 1 | most phones | the same with fewer plants and 30 frames a second |
+| 0 | machines without real graphics | the same again, with smaller textures and a small picture |
+
+If even the smallest picture is too slow, it starts again one level lower and remembers that for a day.
 
 If the page ever dies while starting, the next visit begins one level lower, and below the lowest it keeps to the still picture. [check.html](https://arcjn.github.io/check.html) runs the pond one piece at a time and says which piece a device can't handle.
 

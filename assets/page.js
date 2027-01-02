@@ -14,7 +14,7 @@ let day = startDay();
 
 // ---- how much this device can draw: 3 is everything, 0 is for machines without real graphics. main.js says what each level means
 const params = new URLSearchParams(location.search), phone = Math.min(screen.width, screen.height) < 560 || /Mobi|Android/i.test(navigator.userAgent), saver = navigator.connection?.saveData;
-const STEPS = [1.5, 7, 20];                                        // the speeds that levels 1, 2 and 3 need
+const STEPS = [1.5, 7, 55];                                        // the speeds that levels 1, 2 and 3 need. Level 3 costs three times as much per pixel as level 2, so a laptop's built-in graphics look better sharp on level 2
 function speed() {                                               // millions of small sums per millisecond, measured for a few hundredths of a second
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('webgl2', { antialias: false, depth: false, powerPreference: 'high-performance' }); if (!g) return 0;
   const info = g.getExtension('WEBGL_debug_renderer_info'), name = String(g.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : g.RENDERER)); window.__gpu = name;
@@ -29,11 +29,11 @@ function speed() {                                               // millions of 
 }
 // A note is kept while the pond starts up. If it is still there on the next visit, the page died: try one level lower, and below the lowest keep to the still picture.
 const TRY = 'pond-trying', calmDown = () => { try { localStorage.removeItem(TRY); } catch {} }, trying = l => keep(TRY, l + ':' + Date.now()), DAY = 864e5;
-{ const [l, when] = (read(TRY) || '').split(':'); if (when && Date.now() - when < DAY) keep('pond-limit', (l - 1) + ':' + Date.now()); calmDown(); }
+{ const [l, when] = (read(TRY) || '').split(':'); if (when && Date.now() - when < DAY) keep('pond-limit-2', (l - 1) + ':' + Date.now()); calmDown(); }
 addEventListener('pagehide', calmDown); document.addEventListener('visibilitychange', () => { if (document.hidden) calmDown(); });
 function pick() {
   const asked = params.get('level'); if (asked !== null && asked !== '') return Math.min(3, Math.max(0, +asked || 0));
-  const [worst, when] = (read('pond-limit') || '').split(':'), cap = when && Date.now() - when < (worst < 0 ? DAY : 14 * DAY) ? +worst : 3; if (cap <= 0) return cap;       // too slow, or it crashed, here not long ago
+  const [worst, when, slow] = (read('pond-limit-2') || '').split(':'), cap = when && Date.now() - when < (worst < 0 || slow ? DAY : 14 * DAY) ? +worst : 3; if (cap <= 0) return cap;       // it crashed here not long ago, or was too slow today
   trying(1); const s = window.__speed = speed(); let l = s > STEPS[2] ? 3 : s > STEPS[1] ? 2 : s > STEPS[0] ? 1 : 0;
   if (phone) l = Math.min(l, 2); if (saver || navigator.deviceMemory <= 2 || navigator.hardwareConcurrency <= 2) l = Math.min(l, 1);
   l = Math.min(l, cap);
@@ -41,7 +41,7 @@ function pick() {
 }
 let level = pick(), tries = 0;
 const V = '?v=12', warm = (href, as) => { const l = document.createElement('link'); l.rel = 'preload'; l.as = as; l.href = href; l.crossOrigin = 'anonymous'; document.head.append(l); };
-if (level >= 0) { const m = level < 3 ? '-lite' : '', t = level < 2 ? '-lite' : ''; for (const e of ['json', 'bin']) warm(`/assets/models/life${m}.${e}${V}`, 'fetch'); for (const x of ['pebbles_color', 'pebbles_normal', 'around']) warm(`/assets/tex/${x}${t}.webp`, 'image'); }
+if (level >= 0) { const m = level ? '' : '-lite', t = m; for (const e of ['json', 'bin']) warm(`/assets/models/life${m}.${e}${V}`, 'fetch'); for (const x of ['pebbles_color', 'pebbles_normal', 'around']) warm(`/assets/tex/${x}${t}.webp`, 'image'); }
 
 // ---- sound: browsers only allow it after a touch, a click or a key
 let ctx = null, sound = null, loud = read('pond-sound') !== 'off'; const maker = import('./sound.js?v=8').catch(() => null);
@@ -71,11 +71,11 @@ document.documentElement.addEventListener('pointerleave', () => { if (finger ===
 addEventListener('contextmenu', e => { if (e.target === pond && e.pointerType !== 'mouse') e.preventDefault(); });
 
 // ---- start, and start again one level lower if this device can't keep up, or afresh if the phone took the picture's memory away
-const main = import('./main.js?v=13');
+const main = import('./main.js?v=14');
 function begin() {
   if (level < 0) return main.then(() => give('The 3D pond closed this page last time, so here is the still one.')); const mine = pond; document.body.classList.toggle('light', level < 3); trying(level);
   mine.addEventListener('webglcontextlost', () => { if (mine === pond) again(level); });
-  return main.then(m => m.start(mine, { day, found, sound: hear, level, size: window.__speed < .01 ? .5 : 1, weak: l => { keep('pond-limit', l + ':' + Date.now()); again(l); } }))
+  return main.then(m => m.start(mine, { day, found, sound: hear, level, speed: window.__speed, weak: l => { keep('pond-limit-2', l + ':' + Date.now() + ':slow'); again(l); } }))
     .then(s => { if (mine !== pond) return s.stop(); scene = s; window.pond = s; s.setDay(day); document.body.classList.add('live'); window.__ready = 1; setTimeout(calmDown, 6000); })
     .catch(e => { if (mine === pond) give(e); });
 }
